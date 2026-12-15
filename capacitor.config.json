@@ -1,0 +1,6 @@
+{
+  "appId": "com.chatavatar.replacer",
+  "appName": "头像替换App",
+  "webDir": ".",
+  "bundledWebRuntime": false
+}

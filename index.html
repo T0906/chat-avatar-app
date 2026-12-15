@@ -1,0 +1,3049 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#4f46e5" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="头像替换App" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icon-192.png" />
+  <title>聊天记录右侧头像识别与批量替换工具</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif;
+      background-color: #f8fafc;
+      color: #0f172a;
+    }
+    .canvas-checker {
+      background-image:
+        linear-gradient(45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(-45deg, #e2e8f0 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #e2e8f0 75%),
+        linear-gradient(-45deg, transparent 75%, #e2e8f0 75%);
+      background-size: 16px 16px;
+      background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+    }
+    .scrollbar-thin::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .scrollbar-thin::-webkit-scrollbar-track {
+      background: transparent;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- Top Header -->
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold text-slate-900 truncate">聊天右侧头像识别与批量替换</h1>
+          <p class="text-xs text-slate-500 truncate">自动识别聊天截图右侧头像数量，支持一键替换与批量生成多版本</p>
+        </div>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2">
+        <label class="cursor-pointer inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+          </svg>
+          <span>批量上传(最多9张)</span>
+          <input id="fileInput" type="file" accept="image/*" multiple class="hidden" />
+        </label>
+
+        <div class="relative">
+          <button id="demoBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs sm:text-sm font-medium transition">
+            <span>示例截图</span>
+            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+            </svg>
+          </button>
+          <div id="demoMenu" class="hidden absolute right-0 mt-1.5 w-48 bg-white rounded-xl shadow-lg border border-slate-200 py-1 z-40">
+            <button type="button" data-demo="group" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">群聊示例（4个右侧头像）</button>
+            <button type="button" data-demo="dm" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">私聊示例（4个右侧头像）</button>
+            <button type="button" data-demo="dark" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">深色模式（4个右侧头像）</button>
+            <button type="button" data-demo="composite" class="w-full text-left px-3.5 py-2 text-xs sm:text-sm text-slate-700 hover:bg-indigo-50 hover:text-indigo-700">二合一营销图（左聊右海报）</button>
+          </div>
+        </div>
+
+        <button id="compareBtn" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 text-slate-700 text-xs sm:text-sm font-medium transition select-none">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />
+          </svg>
+          <span>按住看原图</span>
+        </button>
+
+        <button id="exportBtn" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+          </svg>
+          <span>导出图片</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Toast notification -->
+  <div id="toast" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium shadow-xl transition-opacity"></div>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+    <!-- Left: Canvas Preview & Detection Tuning -->
+    <section class="lg:col-span-7 flex flex-col gap-4">
+      <!-- Batch Screenshot Queue (Max 9) -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-3 space-y-2">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2">
+            <span class="text-xs font-semibold text-slate-800">截图队列</span>
+            <span id="queueCountBadge" class="text-[11px] px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 font-semibold">1 / 9 张</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <label class="cursor-pointer px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+              <span>+ 添加截图</span>
+              <input id="addMoreInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+            <button id="exportAllQueueBtn" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition">
+              批量保存 / 导出全部
+            </button>
+          </div>
+        </div>
+        <div id="screenshotQueueStrip" class="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-thin"></div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <!-- Canvas Toolbar -->
+        <div class="px-4 py-2.5 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 bg-slate-50/70">
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-lg bg-slate-200/80 p-0.5">
+              <button id="sideRightBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-sm transition">识别右侧</button>
+              <button id="sideLeftBtn" type="button" class="px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">识别左侧</button>
+            </div>
+            <select id="layoutModeSelect" title="图片排版模式" class="px-2 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+              <option value="auto">智能识别单/双图</option>
+              <option value="single">单张聊天截图</option>
+              <option value="split">二合一(左聊右图)</option>
+            </select>
+            <button id="modeSelectBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-indigo-600 text-white transition">点击选中</button>
+            <button id="modeDrawBtn" type="button" class="px-2.5 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition">手动框选/点选</button>
+            <button id="clearBoxesBtn" type="button" class="px-2 py-1 rounded-lg text-xs font-medium bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 transition">清空框</button>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2.5 text-xs text-slate-600">
+            <label class="inline-flex items-center gap-1.5 cursor-pointer select-none">
+              <input id="showOverlayToggle" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>显示框</span>
+            </label>
+            <div class="inline-flex items-center gap-1.5 bg-white px-2 py-0.5 rounded-lg border border-slate-200">
+              <span class="text-[11px] text-slate-500">粗细:</span>
+              <input id="boxLineWidthSlider" type="range" min="0.5" max="4" step="0.5" value="1" class="w-16 accent-indigo-600" />
+              <span id="boxLineWidthVal" class="text-[11px] font-semibold text-slate-700 w-7">1px</span>
+            </div>
+            <label class="inline-flex items-center gap-1 bg-white px-2 py-0.5 rounded-lg border border-slate-200 cursor-pointer" title="自定义方框颜色">
+              <span class="text-[11px] text-slate-500">颜色:</span>
+              <input id="boxColorPicker" type="color" value="#4f46e5" class="w-5 h-5 p-0 border-0 bg-transparent cursor-pointer" />
+            </label>
+          </div>
+        </div>
+
+        <!-- Dropzone + Canvas -->
+        <div id="dropZone" class="relative p-3 sm:p-4 canvas-checker flex items-center justify-center min-h-[340px] max-h-[75vh] overflow-auto">
+          <canvas id="mainCanvas" class="max-w-full h-auto rounded-lg shadow-md cursor-pointer block"></canvas>
+          <div id="dropOverlay" class="hidden absolute inset-0 bg-indigo-600/15 border-2 border-dashed border-indigo-500 rounded-xl flex items-center justify-center pointer-events-none">
+            <div class="bg-white px-4 py-2 rounded-xl shadow text-sm font-semibold text-indigo-700">松开以上传聊天截图</div>
+          </div>
+        </div>
+
+        <!-- Box Position & Size Fine-Tuning Bar -->
+        <div id="fineTuneBar" class="px-4 py-2.5 bg-indigo-50/60 border-t border-indigo-100 flex flex-wrap items-center justify-between gap-2 text-xs">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="font-semibold text-indigo-900">方框微调:</span>
+            <span id="fineTuneTargetName" class="px-2 py-0.5 rounded bg-white border border-indigo-200 text-indigo-700 font-medium">未选中</span>
+            <label class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white border border-indigo-200 text-indigo-800 cursor-pointer select-none font-medium">
+              <input id="batchMoveToggle" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+              <span>批量联动全部方框</span>
+            </label>
+          </div>
+          <div class="flex flex-wrap items-center gap-1.5">
+            <button type="button" data-nudge="0,-2" title="上移" class="nudge-btn w-7 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700">↑</button>
+            <button type="button" data-nudge="0,2" title="下移" class="nudge-btn w-7 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700">↓</button>
+            <button type="button" data-nudge="-2,0" title="左移" class="nudge-btn w-7 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700">←</button>
+            <button type="button" data-nudge="2,0" title="右移" class="nudge-btn w-7 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700">→</button>
+            <span class="text-slate-300 mx-0.5">|</span>
+            <button type="button" data-resize="-2" title="缩小框" class="resize-btn px-2 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700">缩小 -</button>
+            <button type="button" data-resize="2" title="放大框" class="resize-btn px-2 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-medium text-slate-700">放大 +</button>
+            <span class="text-slate-300 mx-0.5">|</span>
+            <label class="inline-flex items-center gap-1 text-[11px] text-slate-600">X<input id="boxXInput" type="number" class="w-12 px-1 py-0.5 rounded border border-slate-200 bg-white text-center" /></label>
+            <label class="inline-flex items-center gap-1 text-[11px] text-slate-600">Y<input id="boxYInput" type="number" class="w-12 px-1 py-0.5 rounded border border-slate-200 bg-white text-center" /></label>
+            <label class="inline-flex items-center gap-1 text-[11px] text-slate-600">尺寸<input id="boxSizeInput" type="number" min="14" class="w-12 px-1 py-0.5 rounded border border-slate-200 bg-white text-center" /></label>
+          </div>
+        </div>
+
+        <div class="px-4 py-2 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+          <span id="imageMetaText">支持拖拽、批量上传(上限9张)或 Ctrl+V 粘贴截图</span>
+          <span id="modeHintText">提示：可直接拖拽方框移动位置、拖动四角缩放，或用微调按钮/方向键调整</span>
+        </div>
+      </div>
+
+      <!-- Detection Tuning Accordion -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <button id="tuningToggleBtn" type="button" class="w-full px-4 py-3 flex items-center justify-between text-left hover:bg-slate-50 transition">
+          <div class="flex items-center gap-2">
+            <svg class="w-4 h-4 text-slate-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+            </svg>
+            <span class="text-sm font-semibold text-slate-800">识别参数微调（如果截图裁剪比例特殊可调整）</span>
+          </div>
+          <svg id="tuningChevron" class="w-4 h-4 text-slate-400 transition-transform" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+          </svg>
+        </button>
+
+        <div id="tuningPanel" class="hidden px-4 pb-4 pt-1 border-t border-slate-100 space-y-3">
+          <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-600">边缘扫描宽度</span>
+                <span id="scanWidthVal" class="font-semibold text-slate-800">24%</span>
+              </div>
+              <input id="scanWidthSlider" type="range" min="12" max="40" value="24" class="w-full accent-indigo-600" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-600">背景色容差</span>
+                <span id="colorTolVal" class="font-semibold text-slate-800">18</span>
+              </div>
+              <input id="colorTolSlider" type="range" min="8" max="60" value="18" class="w-full accent-indigo-600" />
+            </div>
+
+            <div>
+              <div class="flex justify-between text-xs mb-1">
+                <span class="text-slate-600">同人分组敏感度</span>
+                <span id="groupThreshVal" class="font-semibold text-slate-800">78%</span>
+              </div>
+              <input id="groupThreshSlider" type="range" min="50" max="95" value="78" class="w-full accent-indigo-600" />
+            </div>
+          </div>
+
+          <div class="flex items-center justify-end gap-2 pt-1">
+            <button id="redetectBtn" type="button" class="px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+              按当前参数重新识别
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right: Detection Summary, Avatar List & Preset Picker -->
+    <section class="lg:col-span-5 flex flex-col gap-4">
+      <!-- Summary Card -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-4">
+        <div class="flex items-center justify-between gap-3">
+          <div>
+            <p class="text-xs font-medium text-slate-500">自动识别结果</p>
+            <div class="flex items-baseline gap-2 mt-0.5">
+              <span id="totalCountBadge" class="text-2xl font-bold text-indigo-600">0</span>
+              <span id="sideCountLabel" class="text-sm font-semibold text-slate-800">个右侧头像</span>
+              <span id="groupCountText" class="text-xs text-slate-500">(0 位联系人)</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-1.5">
+            <button id="randomAllBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-xs font-semibold transition">
+              一键随机替换
+            </button>
+            <button id="resetAllBtn" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-medium transition">
+              全部还原
+            </button>
+          </div>
+        </div>
+
+        <!-- Shape & Radius -->
+        <div class="pt-3 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-1.5">
+            <span class="text-xs text-slate-500 mr-1">头像形状:</span>
+            <button type="button" data-shape="rounded" class="shape-btn px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white">圆角</button>
+            <button type="button" data-shape="circle" class="shape-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">圆形</button>
+            <button type="button" data-shape="square" class="shape-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200">方形</button>
+          </div>
+
+          <div id="radiusControlWrap" class="flex items-center gap-2">
+            <span class="text-xs text-slate-500">圆角:</span>
+            <input id="radiusSlider" type="range" min="4" max="35" value="14" class="w-20 accent-indigo-600" />
+          </div>
+        </div>
+      </div>
+
+      <!-- Avatar Slots / Groups List -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
+        <div class="px-4 pt-3 pb-2 border-b border-slate-100 flex items-center justify-between gap-2">
+          <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
+            <button id="tabGroupBtn" type="button" class="px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition">按人物分组</button>
+            <button id="tabSlotBtn" type="button" class="px-3 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">逐个头像</button>
+          </div>
+          <span id="selectionLabel" class="text-xs text-indigo-600 font-medium truncate"></span>
+        </div>
+
+        <div id="avatarListContainer" class="p-3 space-y-2.5 max-h-[300px] overflow-y-auto scrollbar-thin">
+          <!-- Dynamically populated -->
+        </div>
+      </div>
+
+      <!-- Preset & Custom Replacement Library -->
+      <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-4 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 class="text-sm font-semibold text-slate-800">选择替换头像</h2>
+            <p id="pickerTargetHint" class="text-xs text-slate-500">点击下方头像，将应用到当前选中的对象</p>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button id="openBatchModalBtn" type="button" class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold transition shadow-sm">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" />
+              </svg>
+              <span>批量生产多张</span>
+            </button>
+            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
+              </svg>
+              <span>本地图片</span>
+              <input id="customAvatarInput" type="file" accept="image/*" class="hidden" />
+            </label>
+          </div>
+        </div>
+        <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none bg-slate-50 px-2.5 py-1.5 rounded-lg border border-slate-200 w-full">
+          <input id="applyAllToggle" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>替换全部已识别头像（取消勾选则仅替换当前选中项）</span>
+        </label>
+        <label class="inline-flex items-center gap-2 text-xs text-slate-700 cursor-pointer select-none bg-indigo-50/50 px-2.5 py-1.5 rounded-lg border border-indigo-100 w-full">
+          <input id="syncQueueToggle" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
+          <span>同步替换队列中所有截图的头像</span>
+        </label>
+
+        <div id="presetGrid" class="grid grid-cols-6 gap-2">
+          <!-- Populated with crisp locally-generated preset avatars -->
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- Batch Production Modal -->
+  <div id="batchModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-base font-bold text-slate-900">批量生产多头像版本</h3>
+          <p class="text-xs text-slate-500 mt-0.5">勾选或上传多个新头像，一键将当前截图中的 <span id="batchCountInfo" class="font-semibold text-indigo-600">0</span> 个头像批量生成为多张成品图</p>
+        </div>
+        <button id="closeBatchModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 scrollbar-thin flex-1">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <span class="text-xs font-semibold text-slate-700">1. 选择要用于批量生产的头像（可多选）</span>
+          <div class="flex items-center gap-2">
+            <button id="batchSelectAllBtn" type="button" class="text-xs text-indigo-600 hover:underline font-medium">全选预设</button>
+            <button id="batchClearSelBtn" type="button" class="text-xs text-slate-500 hover:underline">清空</button>
+            <label class="cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-900 hover:bg-slate-800 text-white text-xs font-medium transition">
+              <span>+ 批量上传头像</span>
+              <input id="batchUploadInput" type="file" accept="image/*" multiple class="hidden" />
+            </label>
+          </div>
+        </div>
+
+        <div id="batchAvatarPool" class="grid grid-cols-6 sm:grid-cols-8 gap-2"></div>
+
+        <div id="batchResultSection" class="hidden pt-3 border-t border-slate-100 space-y-2.5">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-semibold text-slate-700">2. 生成结果预览（点击单张可单独下载）</span>
+            <span id="batchGeneratedCount" class="text-xs text-emerald-600 font-semibold"></span>
+          </div>
+          <div id="batchPreviewGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5 max-h-56 overflow-y-auto scrollbar-thin p-1"></div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <span id="batchSelCountText" class="text-xs text-slate-600">已选择 0 个头像</span>
+        <div class="flex items-center gap-2">
+          <button id="batchGenerateBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            生成预览
+          </button>
+          <button id="batchShareAllBtn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            系统分享全部
+          </button>
+          <button id="batchSeqDownloadBtn" type="button" class="hidden px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            逐张下载
+          </button>
+          <button id="batchDownloadZipBtn" type="button" class="hidden px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            打包 ZIP
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Avatar Crop & Fine-Tune Modal -->
+  <div id="cropModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden flex flex-col">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">裁剪与微调替换头像</h3>
+          <p class="text-xs text-slate-500">拖拽图片调整位置，滑动缩放比例</p>
+        </div>
+        <button id="closeCropModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 flex flex-col items-center gap-4">
+        <div class="relative rounded-xl overflow-hidden border border-slate-200 canvas-checker shadow-inner">
+          <canvas id="cropCanvas" width="260" height="260" class="block cursor-move touch-none"></canvas>
+        </div>
+
+        <div class="w-full space-y-2">
+          <div class="flex items-center justify-between text-xs">
+            <span class="text-slate-600 font-medium">缩放比例</span>
+            <span id="cropZoomVal" class="font-semibold text-indigo-600">1.00×</span>
+          </div>
+          <input id="cropZoomSlider" type="range" min="1" max="3" step="0.02" value="1" class="w-full accent-indigo-600" />
+        </div>
+
+        <div class="w-full flex items-center justify-between gap-2 text-xs">
+          <button id="cropResetBtn" type="button" class="px-3 py-1.5 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium transition">重置居中</button>
+          <span class="text-slate-400">支持鼠标/手指拖拽画面</span>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex items-center justify-end gap-2">
+        <button id="cancelCropBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium transition">取消</button>
+        <button id="confirmCropBtn" type="button" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">确认裁剪并替换</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export / Long-Press Save Modal (Mobile & WebView Friendly) -->
+  <div id="exportModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">保存成品图片</h3>
+          <p class="text-xs text-indigo-600 font-medium">如未自动下载，请直接「长按下方图片」保存到相册</p>
+        </div>
+        <button id="closeExportModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-4 overflow-y-auto flex flex-col items-center gap-3 canvas-checker flex-1">
+        <img id="exportPreviewImg" src="" alt="导出预览" class="max-w-full max-h-[55vh] rounded-xl shadow-md border border-slate-200 select-auto" />
+      </div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <button id="exportShareBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+          分享 / 存相册
+        </button>
+        <div class="flex items-center gap-2">
+          <button id="exportRetryDownloadBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium transition">
+            直接下载
+          </button>
+          <button id="closeExportFooterBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-900 text-white text-xs sm:text-sm font-medium transition">
+            关闭
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch Queue Export Modal (WebView & Mobile Friendly) -->
+  <div id="batchExportModal" class="hidden fixed inset-0 z-50 bg-slate-900/65 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between">
+        <div>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900">批量保存全部成品图</h3>
+          <p class="text-xs text-indigo-600 font-medium">如手机不支持 ZIP 下载，可点「系统分享全部」或长按单张保存</p>
+        </div>
+        <button id="closeBatchExportModalBtn" type="button" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="batchExportGallery" class="p-4 overflow-y-auto grid grid-cols-2 sm:grid-cols-3 gap-3 canvas-checker flex-1 scrollbar-thin"></div>
+
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
+        <span id="batchExportCountLabel" class="text-xs text-slate-600 font-medium">共 0 张</span>
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="queueShareAllBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            系统分享全部
+          </button>
+          <button id="queueSeqDownloadBtn" type="button" class="px-3.5 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            逐张下载
+          </button>
+          <button id="queueZipDownloadBtn" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            打包 ZIP
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <input id="rowUploadInput" type="file" accept="image/*" class="hidden" />
+
+  <script>
+    (function () {
+      // ---------- State ----------
+      const state = {
+        sourceCanvas: document.createElement('canvas'),
+        displayCanvas: document.getElementById('mainCanvas'),
+        detections: [], // { id, x, y, w, h, groupId, replacementImg, thumbUrl, bgRgb }
+        groups: [],     // { groupId, label, color, slotIds: [] }
+        selectedTarget: { type: 'group', id: 0 }, // { type: 'group'|'slot', id: number }
+        viewTab: 'group', // 'group' | 'slot'
+        shape: 'rounded', // 'rounded' | 'circle' | 'square'
+        cornerRadiusPct: 14,
+        showOverlay: true,
+        isComparingOriginal: false,
+        interactionMode: 'select', // 'select' | 'draw'
+        drawStart: null,
+        drawCurrent: null,
+        scanSide: 'right', // 'right' | 'left'
+        layoutMode: 'auto', // 'auto' | 'single' | 'split'
+        chatRegion: { left: 0, right: 0 },
+        applyAll: true,
+        scanWidthPct: 24,
+        colorTol: 18,
+        groupSimilarityPct: 78,
+        presetAvatars: [],
+        customBatchAvatars: [],
+        batchSelectedKeys: new Set(),
+        batchGeneratedFiles: [],
+        pendingUploadTarget: null,
+        screenshots: [],
+        activeIndex: -1,
+        syncQueue: true,
+        batchMoveBoxes: true,
+        boxLineWidth: 1,
+        boxColor: '#4f46e5',
+        dragAction: null,
+        cropState: { img: null, zoom: 1, offsetX: 0, offsetY: 0, dragging: false, lastPt: null, targetOverride: null }
+      };
+
+      const GROUP_COLORS = [
+        '#4f46e5', '#059669', '#d97706', '#db2777', '#0284c7', '#7c3aed', '#dc2626', '#0d9488'
+      ];
+
+      // ---------- DOM Refs ----------
+      const fileInput = document.getElementById('fileInput');
+      const rowUploadInput = document.getElementById('rowUploadInput');
+      const customAvatarInput = document.getElementById('customAvatarInput');
+      const demoBtn = document.getElementById('demoBtn');
+      const demoMenu = document.getElementById('demoMenu');
+      const compareBtn = document.getElementById('compareBtn');
+      const exportBtn = document.getElementById('exportBtn');
+      const sideRightBtn = document.getElementById('sideRightBtn');
+      const sideLeftBtn = document.getElementById('sideLeftBtn');
+      const layoutModeSelect = document.getElementById('layoutModeSelect');
+      const clearBoxesBtn = document.getElementById('clearBoxesBtn');
+      const sideCountLabel = document.getElementById('sideCountLabel');
+      const applyAllToggle = document.getElementById('applyAllToggle');
+      const syncQueueToggle = document.getElementById('syncQueueToggle');
+      const addMoreInput = document.getElementById('addMoreInput');
+      const queueCountBadge = document.getElementById('queueCountBadge');
+      const screenshotQueueStrip = document.getElementById('screenshotQueueStrip');
+      const exportAllQueueBtn = document.getElementById('exportAllQueueBtn');
+      const fineTuneTargetName = document.getElementById('fineTuneTargetName');
+      const batchMoveToggle = document.getElementById('batchMoveToggle');
+      const boxXInput = document.getElementById('boxXInput');
+      const boxYInput = document.getElementById('boxYInput');
+      const boxSizeInput = document.getElementById('boxSizeInput');
+      const boxLineWidthSlider = document.getElementById('boxLineWidthSlider');
+      const boxLineWidthVal = document.getElementById('boxLineWidthVal');
+      const boxColorPicker = document.getElementById('boxColorPicker');
+      const cropModal = document.getElementById('cropModal');
+      const closeCropModalBtn = document.getElementById('closeCropModalBtn');
+      const cancelCropBtn = document.getElementById('cancelCropBtn');
+      const confirmCropBtn = document.getElementById('confirmCropBtn');
+      const cropResetBtn = document.getElementById('cropResetBtn');
+      const cropCanvas = document.getElementById('cropCanvas');
+      const cropZoomSlider = document.getElementById('cropZoomSlider');
+      const cropZoomVal = document.getElementById('cropZoomVal');
+      const exportModal = document.getElementById('exportModal');
+      const closeExportModalBtn = document.getElementById('closeExportModalBtn');
+      const closeExportFooterBtn = document.getElementById('closeExportFooterBtn');
+      const exportPreviewImg = document.getElementById('exportPreviewImg');
+      const exportShareBtn = document.getElementById('exportShareBtn');
+      const exportRetryDownloadBtn = document.getElementById('exportRetryDownloadBtn');
+      const openBatchModalBtn = document.getElementById('openBatchModalBtn');
+      const batchModal = document.getElementById('batchModal');
+      const closeBatchModalBtn = document.getElementById('closeBatchModalBtn');
+      const batchCountInfo = document.getElementById('batchCountInfo');
+      const batchSelectAllBtn = document.getElementById('batchSelectAllBtn');
+      const batchClearSelBtn = document.getElementById('batchClearSelBtn');
+      const batchUploadInput = document.getElementById('batchUploadInput');
+      const batchAvatarPool = document.getElementById('batchAvatarPool');
+      const batchResultSection = document.getElementById('batchResultSection');
+      const batchGeneratedCount = document.getElementById('batchGeneratedCount');
+      const batchPreviewGrid = document.getElementById('batchPreviewGrid');
+      const batchSelCountText = document.getElementById('batchSelCountText');
+      const batchGenerateBtn = document.getElementById('batchGenerateBtn');
+      const batchDownloadZipBtn = document.getElementById('batchDownloadZipBtn');
+      const batchShareAllBtn = document.getElementById('batchShareAllBtn');
+      const batchSeqDownloadBtn = document.getElementById('batchSeqDownloadBtn');
+      const batchExportModal = document.getElementById('batchExportModal');
+      const closeBatchExportModalBtn = document.getElementById('closeBatchExportModalBtn');
+      const batchExportGallery = document.getElementById('batchExportGallery');
+      const batchExportCountLabel = document.getElementById('batchExportCountLabel');
+      const queueShareAllBtn = document.getElementById('queueShareAllBtn');
+      const queueSeqDownloadBtn = document.getElementById('queueSeqDownloadBtn');
+      const queueZipDownloadBtn = document.getElementById('queueZipDownloadBtn');
+      const modeSelectBtn = document.getElementById('modeSelectBtn');
+      const modeDrawBtn = document.getElementById('modeDrawBtn');
+      const showOverlayToggle = document.getElementById('showOverlayToggle');
+      const dropZone = document.getElementById('dropZone');
+      const dropOverlay = document.getElementById('dropOverlay');
+      const imageMetaText = document.getElementById('imageMetaText');
+      const modeHintText = document.getElementById('modeHintText');
+      const tuningToggleBtn = document.getElementById('tuningToggleBtn');
+      const tuningPanel = document.getElementById('tuningPanel');
+      const tuningChevron = document.getElementById('tuningChevron');
+      const scanWidthSlider = document.getElementById('scanWidthSlider');
+      const colorTolSlider = document.getElementById('colorTolSlider');
+      const groupThreshSlider = document.getElementById('groupThreshSlider');
+      const scanWidthVal = document.getElementById('scanWidthVal');
+      const colorTolVal = document.getElementById('colorTolVal');
+      const groupThreshVal = document.getElementById('groupThreshVal');
+      const redetectBtn = document.getElementById('redetectBtn');
+      const totalCountBadge = document.getElementById('totalCountBadge');
+      const groupCountText = document.getElementById('groupCountText');
+      const randomAllBtn = document.getElementById('randomAllBtn');
+      const resetAllBtn = document.getElementById('resetAllBtn');
+      const radiusSlider = document.getElementById('radiusSlider');
+      const radiusControlWrap = document.getElementById('radiusControlWrap');
+      const tabGroupBtn = document.getElementById('tabGroupBtn');
+      const tabSlotBtn = document.getElementById('tabSlotBtn');
+      const selectionLabel = document.getElementById('selectionLabel');
+      const avatarListContainer = document.getElementById('avatarListContainer');
+      const pickerTargetHint = document.getElementById('pickerTargetHint');
+      const presetGrid = document.getElementById('presetGrid');
+      const toastEl = document.getElementById('toast');
+
+      let toastTimer = null;
+      function showToast(msg) {
+        toastEl.textContent = msg;
+        toastEl.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => {
+          toastEl.classList.add('hidden');
+        }, 2600);
+      }
+
+      // ---------- Generate Crisp Local Preset Avatars ----------
+      function buildPresetAvatars() {
+        const specs = [
+          { bg: '#fef3c7', fg: '#d97706', type: 'cat', label: '橘猫' },
+          { bg: '#dbeafe', fg: '#2563eb', type: 'bot', label: '蓝宝' },
+          { bg: '#fce7f3', fg: '#db2777', type: 'bunny', label: '粉兔' },
+          { bg: '#d1fae5', fg: '#059669', type: 'frog', label: '青蛙' },
+          { bg: '#ede9fe', fg: '#7c3aed', type: 'ghost', label: '小幽' },
+          { bg: '#ffedd5', fg: '#ea580c', type: 'bear', label: '棕熊' },
+          { bg: '#e0f2fe', fg: '#0284c7', type: 'smile', label: '晴天' },
+          { bg: '#fae8ff', fg: '#c026d3', type: 'star', label: '星辰' },
+          { bg: '#f1f5f9', fg: '#334155', type: 'glasses', label: '学霸' },
+          { bg: '#dcfce7', fg: '#16a34a', type: 'leaf', label: '森系' },
+          { bg: '#fee2e2', fg: '#dc2626', type: 'fox', label: '赤狐' },
+          { bg: '#e0e7ff', fg: '#4338ca', type: 'astro', label: '宇航' }
+        ];
+
+        state.presetAvatars = specs.map((sp, idx) => {
+          const c = document.createElement('canvas');
+          c.width = 160;
+          c.height = 160;
+          const ctx = c.getContext('2d');
+
+          // Soft gradient bg
+          const grad = ctx.createLinearGradient(0, 0, 160, 160);
+          grad.addColorStop(0, sp.bg);
+          grad.addColorStop(1, '#ffffff');
+          ctx.fillStyle = sp.bg;
+          ctx.fillRect(0, 0, 160, 160);
+
+          // Decorative circle
+          ctx.fillStyle = 'rgba(255,255,255,0.45)';
+          ctx.beginPath();
+          ctx.arc(125, 35, 34, 0, Math.PI * 2);
+          ctx.fill();
+
+          ctx.fillStyle = sp.fg;
+          ctx.strokeStyle = sp.fg;
+          ctx.lineCap = 'round';
+          ctx.lineJoin = 'round';
+
+          if (sp.type === 'cat' || sp.type === 'fox') {
+            // Ears
+            ctx.beginPath();
+            ctx.moveTo(42, 68); ctx.lineTo(48, 32); ctx.lineTo(72, 54);
+            ctx.moveTo(118, 68); ctx.lineTo(112, 32); ctx.lineTo(88, 54);
+            ctx.fill();
+            // Head
+            ctx.beginPath();
+            ctx.arc(80, 88, 42, 0, Math.PI * 2);
+            ctx.fill();
+            // Eyes & Nose
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(64, 84, 6, 0, Math.PI * 2);
+            ctx.arc(96, 84, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(65, 84, 3, 0, Math.PI * 2);
+            ctx.arc(95, 84, 3, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fda4af';
+            ctx.beginPath();
+            ctx.arc(80, 96, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (sp.type === 'bear') {
+            ctx.beginPath();
+            ctx.arc(48, 52, 16, 0, Math.PI * 2);
+            ctx.arc(112, 52, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(80, 88, 42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fed7aa';
+            ctx.beginPath();
+            ctx.ellipse(80, 98, 18, 14, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(64, 80, 4.5, 0, Math.PI * 2);
+            ctx.arc(96, 80, 4.5, 0, Math.PI * 2);
+            ctx.arc(80, 94, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (sp.type === 'bunny') {
+            ctx.beginPath();
+            ctx.ellipse(62, 46, 11, 28, -0.1, 0, Math.PI * 2);
+            ctx.ellipse(98, 46, 11, 28, 0.1, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(80, 96, 38, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(66, 92, 5, 0, Math.PI * 2);
+            ctx.arc(94, 92, 5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fbcfe8';
+            ctx.beginPath();
+            ctx.arc(80, 102, 4, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (sp.type === 'bot') {
+            ctx.lineWidth = 6;
+            ctx.beginPath();
+            ctx.moveTo(80, 32); ctx.lineTo(80, 48);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(80, 28, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(40, 48, 80, 72, 18);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(62, 80, 8, 0, Math.PI * 2);
+            ctx.arc(98, 80, 8, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillRect(64, 100, 32, 6);
+          } else if (sp.type === 'frog') {
+            ctx.beginPath();
+            ctx.arc(54, 62, 16, 0, Math.PI * 2);
+            ctx.arc(106, 62, 16, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.ellipse(80, 92, 44, 34, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(54, 62, 9, 0, Math.PI * 2);
+            ctx.arc(106, 62, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(54, 62, 4.5, 0, Math.PI * 2);
+            ctx.arc(106, 62, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.arc(80, 94, 16, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+          } else if (sp.type === 'glasses') {
+            ctx.beginPath();
+            ctx.arc(80, 80, 42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 5;
+            ctx.strokeRect(50, 66, 24, 18);
+            ctx.strokeRect(86, 66, 24, 18);
+            ctx.beginPath();
+            ctx.moveTo(74, 74); ctx.lineTo(86, 74);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.arc(80, 96, 12, 0.1 * Math.PI, 0.9 * Math.PI);
+            ctx.stroke();
+          } else if (sp.type === 'star') {
+            ctx.beginPath();
+            for (let i = 0; i < 10; i++) {
+              const r = i % 2 === 0 ? 46 : 20;
+              const a = (Math.PI / 5) * i - Math.PI / 2;
+              const px = 80 + Math.cos(a) * r;
+              const py = 82 + Math.sin(a) * r;
+              if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+            }
+            ctx.closePath();
+            ctx.fill();
+          } else if (sp.type === 'ghost') {
+            ctx.beginPath();
+            ctx.arc(80, 74, 38, Math.PI, 0);
+            ctx.lineTo(118, 122);
+            ctx.lineTo(100, 110);
+            ctx.lineTo(80, 122);
+            ctx.lineTo(60, 110);
+            ctx.lineTo(42, 122);
+            ctx.closePath();
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(66, 76, 6, 0, Math.PI * 2);
+            ctx.arc(94, 76, 6, 0, Math.PI * 2);
+            ctx.fill();
+          } else if (sp.type === 'leaf') {
+            ctx.beginPath();
+            ctx.moveTo(80, 32);
+            ctx.quadraticCurveTo(130, 56, 114, 112);
+            ctx.quadraticCurveTo(80, 132, 46, 112);
+            ctx.quadraticCurveTo(30, 56, 80, 32);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(80, 50); ctx.lineTo(80, 124);
+            ctx.moveTo(80, 76); ctx.lineTo(98, 62);
+            ctx.moveTo(80, 94); ctx.lineTo(62, 80);
+            ctx.stroke();
+          } else if (sp.type === 'astro') {
+            ctx.beginPath();
+            ctx.arc(80, 80, 44, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#1e1b4b';
+            ctx.beginPath();
+            ctx.roundRect(52, 58, 56, 38, 16);
+            ctx.fill();
+            ctx.fillStyle = '#a5b4fc';
+            ctx.beginPath();
+            ctx.arc(68, 72, 6, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            // smile
+            ctx.beginPath();
+            ctx.arc(80, 80, 42, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(64, 74, 5.5, 0, Math.PI * 2);
+            ctx.arc(96, 74, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 5;
+            ctx.beginPath();
+            ctx.arc(80, 84, 18, 0.15 * Math.PI, 0.85 * Math.PI);
+            ctx.stroke();
+          }
+
+          const img = new Image();
+          img.src = c.toDataURL('image/png');
+          return { id: idx, label: sp.label, src: img.src, img };
+        });
+
+        presetGrid.innerHTML = '';
+        state.presetAvatars.forEach((p) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = p.label;
+          btn.className = 'group relative aspect-square rounded-xl overflow-hidden border border-slate-200 hover:border-indigo-500 hover:ring-2 hover:ring-indigo-200 transition bg-white';
+          btn.innerHTML = `<img src="${p.src}" alt="${p.label}" class="w-full h-full object-cover" />`;
+          btn.addEventListener('click', () => applyReplacementToTarget(p.img));
+          presetGrid.appendChild(btn);
+        });
+      }
+
+      // ---------- Built-in Demo Chat Screenshot Generator ----------
+      function loadDemoScreenshot(kind = 'group') {
+        const isComposite = kind === 'composite';
+        const chatW = 460;
+        const W = isComposite ? 920 : 540;
+        const H = kind === 'dm' ? 620 : 820;
+        const c = state.sourceCanvas;
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d');
+        const activeW = isComposite ? chatW : W;
+
+        const isDark = kind === 'dark';
+        const bg = isDark ? '#111827' : '#ededed';
+        const headerBg = isDark ? '#1f2937' : '#f7f7f7';
+        const headerText = isDark ? '#f9fafb' : '#111827';
+        const leftBubble = isDark ? '#1f2937' : '#ffffff';
+        const leftText = isDark ? '#f3f4f6' : '#111827';
+        const rightBubble = isDark ? '#059669' : '#95ec69';
+        const rightText = isDark ? '#ffffff' : '#111827';
+        const subText = isDark ? '#9ca3af' : '#888888';
+
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, activeW, H);
+
+        // Top nav bar
+        ctx.fillStyle = headerBg;
+        ctx.fillRect(0, 0, activeW, 64);
+        ctx.fillStyle = isDark ? '#374151' : '#e5e5e5';
+        ctx.fillRect(0, 63, activeW, 1);
+
+        ctx.fillStyle = headerText;
+        ctx.font = 'bold 20px sans-serif';
+        ctx.textAlign = 'center';
+        const title = kind === 'dm' ? '林小夏' : (kind === 'dark' ? '设计摸鱼小分队 (6)' : '周末露营小分队 (8)');
+        ctx.fillText(title, activeW / 2, 40);
+
+        // Helper to draw a realistic avatar on the chat canvas
+        function drawDemoAvatar(x, y, size, bgCol, accentCol, style) {
+          ctx.save();
+          ctx.beginPath();
+          ctx.roundRect(x, y, size, size, 8);
+          ctx.clip();
+          ctx.fillStyle = bgCol;
+          ctx.fillRect(x, y, size, size);
+
+          ctx.fillStyle = accentCol;
+          if (style === 1) {
+            ctx.beginPath();
+            ctx.arc(x + size * 0.5, y + size * 0.42, size * 0.22, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.arc(x + size * 0.5, y + size * 0.95, size * 0.36, Math.PI, 0);
+            ctx.fill();
+          } else if (style === 2) {
+            ctx.beginPath();
+            ctx.moveTo(x + size * 0.2, y + size * 0.8);
+            ctx.lineTo(x + size * 0.5, y + size * 0.22);
+            ctx.lineTo(x + size * 0.8, y + size * 0.8);
+            ctx.closePath();
+            ctx.fill();
+          } else if (style === 3) {
+            ctx.fillRect(x + size * 0.22, y + size * 0.22, size * 0.56, size * 0.56);
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(x + size * 0.5, y + size * 0.5, size * 0.14, 0, Math.PI * 2);
+            ctx.fill();
+          } else {
+            ctx.beginPath();
+            ctx.arc(x + size * 0.5, y + size * 0.5, size * 0.28, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.restore();
+        }
+
+        function drawLeftMsg(y, name, lines, avBg, avAccent, avStyle) {
+          const avX = 20;
+          const avSize = 52;
+          drawDemoAvatar(avX, y, avSize, avBg, avAccent, avStyle);
+
+          let bubbleY = y;
+          if (name) {
+            ctx.fillStyle = subText;
+            ctx.font = '13px sans-serif';
+            ctx.textAlign = 'left';
+            ctx.fillText(name, avX + avSize + 14, y + 13);
+            bubbleY = y + 20;
+          }
+
+          ctx.font = '17px sans-serif';
+          const maxLineW = Math.max(...lines.map(l => ctx.measureText(l).width));
+          const bw = Math.min(340, maxLineW + 32);
+          const bh = lines.length * 25 + 22;
+          const bx = avX + avSize + 14;
+
+          ctx.fillStyle = leftBubble;
+          ctx.beginPath();
+          ctx.roundRect(bx, bubbleY, bw, bh, 8);
+          ctx.fill();
+
+          ctx.fillStyle = leftText;
+          ctx.textAlign = 'left';
+          lines.forEach((line, i) => {
+            ctx.fillText(line, bx + 16, bubbleY + 28 + i * 25);
+          });
+        }
+
+        function drawRightMsg(y, lines) {
+          const avSize = 52;
+          const avX = activeW - 20 - avSize;
+          drawDemoAvatar(avX, y, avSize, '#334155', '#94a3b8', 1);
+
+          ctx.font = '17px sans-serif';
+          const maxLineW = Math.max(...lines.map(l => ctx.measureText(l).width));
+          const bw = Math.min(340, maxLineW + 32);
+          const bh = lines.length * 25 + 22;
+          const bx = avX - 14 - bw;
+
+          ctx.fillStyle = rightBubble;
+          ctx.beginPath();
+          ctx.roundRect(bx, y, bw, bh, 8);
+          ctx.fill();
+
+          ctx.fillStyle = rightText;
+          ctx.textAlign = 'left';
+          lines.forEach((line, i) => {
+            ctx.fillText(line, bx + 16, y + 28 + i * 25);
+          });
+        }
+
+        // Timestamp
+        ctx.fillStyle = subText;
+        ctx.font = '13px sans-serif';
+        ctx.textAlign = 'center';
+        ctx.fillText('昨天 19:42', activeW / 2, 92);
+
+        if (kind === 'dm') {
+          drawLeftMsg(114, '', ['周末的行程表我整理好啦'], '#ef4444', '#fee2e2', 1);
+          drawRightMsg(188, ['收到！我马上打开看看']);
+          drawRightMsg(264, ['时间安排得很合理，就按这个走']);
+          drawLeftMsg(340, '', ['那我顺便把民宿也订好'], '#ef4444', '#fee2e2', 1);
+          drawRightMsg(418, ['好嘞，记得选靠海的那家']);
+          drawRightMsg(496, ['费用回头我转给你 👍']);
+        } else if (kind === 'dark') {
+          drawLeftMsg(114, '阿杰', ['新版首页的视觉稿我传群里了'], '#2563eb', '#93c5fd', 2);
+          drawRightMsg(206, ['收到，颜色比上一版通透很多']);
+          drawRightMsg(284, ['我这边导出切图，下午一起过一遍']);
+          drawLeftMsg(364, 'Momo', ['OK，那我先改一下按钮圆角'], '#ec4899', '#fbcfe8', 3);
+          drawRightMsg(458, ['没问题，改完 @ 我验收']);
+          drawRightMsg(538, ['辛苦大家，晚上请喝奶茶！']);
+        } else {
+          if (isComposite) {
+            // Draw right-side marketing poster on x >= chatW
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(chatW, 0, W - chatW, H);
+            ctx.fillStyle = '#dc2626';
+            ctx.fillRect(chatW + 24, 180, W - chatW - 48, 460);
+            ctx.fillStyle = '#fef3c7';
+            ctx.fillRect(chatW + 48, 250, W - chatW - 96, 310);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 28px sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillText('限时特惠活动', chatW + (W - chatW) / 2, 230);
+            ctx.fillStyle = '#111827';
+            ctx.fillRect(chatW + 150, 310, 160, 160);
+            ctx.fillStyle = '#ffffff';
+            ctx.font = 'bold 18px sans-serif';
+            ctx.fillText('扫码立即参与', chatW + (W - chatW) / 2, 520);
+          }
+          drawLeftMsg(114, '小王', ['周六早上九点在地铁口集合？'], '#f59e0b', '#fef3c7', 2);
+          drawRightMsg(206, ['没问题，我带天幕和折叠椅']);
+          drawRightMsg(284, ['大家记得涂防晒霜呀']);
+          drawLeftMsg(364, 'CC', ['我负责带冰饮和水果！'], '#ec4899', '#fbcfe8', 3);
+          drawRightMsg(458, ['太棒了，刚好天气预报说晴天']);
+          drawRightMsg(536, ['我开车去，还能顺路捎两个人']);
+        }
+
+        runAutoDetection();
+        const cCopy = document.createElement('canvas');
+        cCopy.width = c.width;
+        cCopy.height = c.height;
+        cCopy.getContext('2d').drawImage(c, 0, 0);
+        state.screenshots = [{
+          id: Date.now(),
+          name: '示例截图',
+          sourceCanvas: cCopy,
+          detections: state.detections,
+          groups: state.groups,
+          chatRegion: { ...state.chatRegion },
+          selectedTarget: { ...state.selectedTarget },
+          thumbUrl: cCopy.toDataURL('image/png')
+        }];
+        state.activeIndex = 0;
+        imageMetaText.textContent = `当前图片 [1/1]: 示例截图 (${W} × ${H})`;
+        renderAll();
+      }
+
+      // ---------- Computer Vision: Auto-Detect Left-Side Avatars ----------
+      function colorDist(r1, g1, b1, r2, g2, b2) {
+        return Math.abs(r1 - r2) + Math.abs(g1 - g2) + Math.abs(b1 - b2);
+      }
+
+      function estimateBackgroundColor(data, w, h, regionLeft, regionRight) {
+        const samples = [];
+        const stepY = Math.max(4, Math.floor(h / 40));
+        const rw = regionRight - regionLeft;
+        const xs = [
+          regionLeft + 4,
+          regionLeft + Math.floor(rw * 0.25),
+          regionLeft + Math.floor(rw * 0.5),
+          regionRight - 4
+        ];
+        for (let y = Math.floor(h * 0.12); y < h * 0.90; y += stepY) {
+          for (const x of xs) {
+            if (x < 0 || x >= w) continue;
+            const idx = (y * w + x) * 4;
+            samples.push([data[idx], data[idx + 1], data[idx + 2]]);
+          }
+        }
+        const counts = new Map();
+        let bestCount = -1;
+        let bestRgb = [237, 237, 237];
+        for (const [r, g, b] of samples) {
+          const qr = Math.round(r / 10) * 10;
+          const qg = Math.round(g / 10) * 10;
+          const qb = Math.round(b / 10) * 10;
+          const key = `${qr},${qg},${qb}`;
+          const entry = counts.get(key) || { count: 0, rSum: 0, gSum: 0, bSum: 0 };
+          entry.count += 1;
+          entry.rSum += r;
+          entry.gSum += g;
+          entry.bSum += b;
+          counts.set(key, entry);
+          if (entry.count > bestCount) {
+            bestCount = entry.count;
+            bestRgb = [
+              Math.round(entry.rSum / entry.count),
+              Math.round(entry.gSum / entry.count),
+              Math.round(entry.bSum / entry.count)
+            ];
+          }
+        }
+        return bestRgb;
+      }
+
+      function detectChatSplitX(data, w, h) {
+        if (state.layoutMode === 'single') return w;
+        if (state.layoutMode === 'auto' && w < h * 0.78) return w;
+
+        // For wide/square 2-in-1 marketing images, find the vertical seam in [0.35w, 0.70w]
+        const xStart = Math.floor(w * 0.35);
+        const xEnd = Math.floor(w * 0.70);
+        const yMin = Math.floor(h * 0.08);
+        const yMax = Math.floor(h * 0.90);
+        const stepY = Math.max(2, Math.floor((yMax - yMin) / 120));
+
+        let bestX = Math.floor(w * 0.5);
+        let bestScore = -1;
+
+        for (let x = xStart; x <= xEnd; x++) {
+          let edgeScore = 0;
+          for (let y = yMin; y < yMax; y += stepY) {
+            const idxL = (y * w + (x - 2)) * 4;
+            const idxR = (y * w + (x + 2)) * 4;
+            const diff = colorDist(data[idxL], data[idxL + 1], data[idxL + 2], data[idxR], data[idxR + 1], data[idxR + 2]);
+            if (diff > 24) edgeScore++;
+          }
+          if (edgeScore > bestScore) {
+            bestScore = edgeScore;
+            bestX = x;
+          }
+        }
+
+        const totalSamples = Math.ceil((yMax - yMin) / stepY);
+        if (state.layoutMode === 'split' || bestScore >= totalSamples * 0.45) {
+          return bestX;
+        }
+        return Math.floor(w * 0.5);
+      }
+
+      function runAutoDetection() {
+        const src = state.sourceCanvas;
+        const w = src.width;
+        const h = src.height;
+        if (!w || !h) return;
+
+        const ctx = src.getContext('2d');
+        const imgData = ctx.getImageData(0, 0, w, h);
+        const data = imgData.data;
+
+        const chatRight = detectChatSplitX(data, w, h);
+        const chatLeft = 0;
+        const chatW = chatRight - chatLeft;
+        state.chatRegion = { left: chatLeft, right: chatRight };
+
+        const bgRgb = estimateBackgroundColor(data, w, h, chatLeft, chatRight);
+        const tol = state.colorTol * 3;
+        const stripW = Math.max(24, Math.floor(chatW * (state.scanWidthPct / 100)));
+        const startX = state.scanSide === 'right' ? Math.max(chatLeft, chatRight - stripW) : chatLeft;
+        const minAvSize = Math.max(16, Math.floor(chatW * 0.055));
+        const maxAvSize = Math.floor(chatW * 0.22);
+        const yTopLimit = Math.floor(h * 0.06);
+        const yBotLimit = Math.floor(h * 0.945);
+
+        // 1. Build foreground binary mask in target edge strip
+        const rawMask = new Uint8Array(stripW * h);
+        for (let y = yTopLimit; y < yBotLimit; y++) {
+          for (let lx = 0; lx < stripW; lx++) {
+            const x = startX + lx;
+            const idx = (y * w + x) * 4;
+            if (colorDist(data[idx], data[idx + 1], data[idx + 2], bgRgb[0], bgRgb[1], bgRgb[2]) > tol) {
+              rawMask[y * stripW + lx] = 1;
+            }
+          }
+        }
+
+        // 1b. Light 1px dilation to bridge light-colored photo edges inside an avatar
+        const mask = new Uint8Array(stripW * h);
+        for (let y = yTopLimit; y < yBotLimit; y++) {
+          for (let lx = 0; lx < stripW; lx++) {
+            const p = y * stripW + lx;
+            if (rawMask[p]) {
+              mask[p] = 1;
+              if (lx > 0) mask[p - 1] = 1;
+              if (lx < stripW - 1) mask[p + 1] = 1;
+              if (y > yTopLimit) mask[p - stripW] = 1;
+              if (y < yBotLimit - 1) mask[p + stripW] = 1;
+            }
+          }
+        }
+
+        // 2. 2D Connected-component BFS
+        const visited = new Uint8Array(stripW * h);
+        const queue = new Int32Array(stripW * h);
+        const candidates = [];
+
+        for (let sy = yTopLimit; sy < yBotLimit; sy++) {
+          for (let sx = 0; sx < stripW; sx++) {
+            const startPos = sy * stripW + sx;
+            if (!mask[startPos] || visited[startPos]) continue;
+
+            let head = 0;
+            let tail = 0;
+            queue[tail++] = startPos;
+            visited[startPos] = 1;
+
+            let minX = sx, maxX = sx, minY = sy, maxY = sy, area = 0;
+            while (head < tail) {
+              const pos = queue[head++];
+              const cy = Math.floor(pos / stripW);
+              const cx = pos - cy * stripW;
+              area++;
+              if (cx < minX) minX = cx;
+              if (cx > maxX) maxX = cx;
+              if (cy < minY) minY = cy;
+              if (cy > maxY) maxY = cy;
+
+              for (let dy = -1; dy <= 1; dy++) {
+                const ny = cy + dy;
+                if (ny < yTopLimit || ny >= yBotLimit) continue;
+                for (let dx = -1; dx <= 1; dx++) {
+                  if (dx === 0 && dy === 0) continue;
+                  const nx = cx + dx;
+                  if (nx < 0 || nx >= stripW) continue;
+                  const npos = ny * stripW + nx;
+                  if (mask[npos] && !visited[npos]) {
+                    visited[npos] = 1;
+                    queue[tail++] = npos;
+                  }
+                }
+              }
+            }
+
+            const bw = maxX - minX + 1;
+            const bh = maxY - minY + 1;
+            if (bw < minAvSize || bw > maxAvSize || bh < minAvSize || bh > maxAvSize) continue;
+
+            const ratio = bw / bh;
+            if (ratio < 0.65 || ratio > 1.50) continue;
+
+            // Reject components cropped by the inner scan boundary (chat bubbles extending inward)
+            if (state.scanSide === 'right' && minX <= 1) continue;
+            if (state.scanSide === 'left' && maxX >= stripW - 2) continue;
+
+            const fillDensity = area / (bw * bh);
+            if (fillDensity < 0.42) continue;
+
+            const globalX = startX + minX;
+            candidates.push({
+              x: globalX,
+              y: minY,
+              w: bw,
+              h: bh,
+              cx: globalX + bw / 2,
+              size: Math.round((bw + bh) / 2)
+            });
+          }
+        }
+        candidates.sort((a, b) => a.y - b.y);
+
+        // 4. Filter by dominant X-alignment and normalize to consistent square size
+        let filtered = candidates;
+        if (candidates.length >= 2) {
+          let bestCluster = [];
+          const xTol = Math.max(10, chatW * 0.045);
+          for (const c of candidates) {
+            const cluster = candidates.filter(other => Math.abs(other.cx - c.cx) <= xTol);
+            const isBetter = cluster.length > bestCluster.length || (
+              cluster.length === bestCluster.length && bestCluster.length > 0 &&
+              (state.scanSide === 'right' ? c.cx > bestCluster[0].cx : c.cx < bestCluster[0].cx)
+            );
+            if (isBetter) {
+              bestCluster = cluster;
+            }
+          }
+          if (bestCluster.length >= 1) {
+            filtered = bestCluster;
+          }
+        }
+        if (filtered.length > 0) {
+          const normSize = Math.max(...filtered.map(f => Math.max(f.w, f.h)));
+          const sortedX = [...filtered].map(f => f.x).sort((a, b) => a - b);
+          const colX = sortedX[Math.floor(sortedX.length / 2)];
+          filtered = filtered.map(f => ({
+            ...f,
+            x: colX,
+            w: normSize,
+            h: normSize,
+            cx: colX + normSize / 2
+          }));
+
+          // Column-Template Guided Secondary Scan: catch light/white-background avatars in the exact same X-column
+          const softTol = tol * 0.65;
+          const step = Math.max(2, Math.floor(normSize / 12));
+          const colScores = [];
+          for (let y = yTopLimit; y <= yBotLimit - normSize; y += 2) {
+            const overlaps = filtered.some(f => Math.abs(y - f.y) < normSize * 0.88);
+            if (overlaps) continue;
+            let active = 0;
+            let total = 0;
+            for (let sy = y + 2; sy < y + normSize - 2; sy += step) {
+              for (let sx = colX + 2; sx < colX + normSize - 2; sx += step) {
+                const idx = (sy * w + sx) * 4;
+                if (colorDist(data[idx], data[idx + 1], data[idx + 2], bgRgb[0], bgRgb[1], bgRgb[2]) > softTol) {
+                  active++;
+                }
+                total++;
+              }
+            }
+            const ratio = total > 0 ? active / total : 0;
+            if (ratio >= 0.14) {
+              colScores.push({ y, ratio });
+            }
+          }
+
+          // Greedily pick local peaks in colScores that don't overlap each other or existing boxes
+          colScores.sort((a, b) => b.ratio - a.ratio);
+          for (const peak of colScores) {
+            const overlaps = filtered.some(f => Math.abs(peak.y - f.y) < normSize * 0.88);
+            if (!overlaps) {
+              filtered.push({
+                x: colX,
+                y: peak.y,
+                w: normSize,
+                h: normSize,
+                cx: colX + normSize / 2,
+                size: normSize
+              });
+            }
+          }
+          filtered.sort((a, b) => a.y - b.y);
+        }
+
+        // 5. Build detection objects with thumbnails
+        state.detections = filtered.map((box, idx) => createDetectionItem(idx + 1, box.x, box.y, box.w, box.h, bgRgb));
+
+        regroupAvatars();
+        if (state.groups.length > 0) {
+          state.selectedTarget = { type: 'group', id: state.groups[0].groupId };
+        } else {
+          state.selectedTarget = { type: 'slot', id: -1 };
+        }
+        renderAll();
+      }
+
+      function createDetectionItem(id, x, y, w, h, bgRgb) {
+        const tc = document.createElement('canvas');
+        tc.width = 96;
+        tc.height = 96;
+        const tctx = tc.getContext('2d');
+        tctx.drawImage(state.sourceCanvas, x, y, w, h, 0, 0, 96, 96);
+
+        // Compute compact 8x8 RGB signature for grouping identical people
+        const sigCanvas = document.createElement('canvas');
+        sigCanvas.width = 8;
+        sigCanvas.height = 8;
+        const sctx = sigCanvas.getContext('2d');
+        sctx.drawImage(state.sourceCanvas, x, y, w, h, 0, 0, 8, 8);
+        const sigData = sctx.getImageData(0, 0, 8, 8).data;
+
+        return {
+          id,
+          x: Math.round(x),
+          y: Math.round(y),
+          w: Math.round(w),
+          h: Math.round(h),
+          groupId: 0,
+          replacementImg: null,
+          thumbUrl: tc.toDataURL('image/png'),
+          sigData,
+          bgRgb: bgRgb || [237, 237, 237]
+        };
+      }
+
+      function computeSignatureSimilarity(sigA, sigB) {
+        let diff = 0;
+        const len = sigA.length;
+        for (let i = 0; i < len; i += 4) {
+          diff += Math.abs(sigA[i] - sigB[i]) + Math.abs(sigA[i + 1] - sigB[i + 1]) + Math.abs(sigA[i + 2] - sigB[i + 2]);
+        }
+        const maxDiff = (len / 4) * 255 * 3;
+        return 1 - diff / maxDiff;
+      }
+
+      function regroupAvatars() {
+        const thresh = state.groupSimilarityPct / 100;
+        const groups = [];
+
+        state.detections.forEach((det) => {
+          let matchedGroup = null;
+          let bestSim = -1;
+          for (const g of groups) {
+            const rep = state.detections.find(d => d.id === g.slotIds[0]);
+            if (!rep) continue;
+            const sim = computeSignatureSimilarity(det.sigData, rep.sigData);
+            if (sim >= thresh && sim > bestSim) {
+              bestSim = sim;
+              matchedGroup = g;
+            }
+          }
+          if (matchedGroup) {
+            det.groupId = matchedGroup.groupId;
+            matchedGroup.slotIds.push(det.id);
+          } else {
+            const gid = groups.length;
+            det.groupId = gid;
+            groups.push({
+              groupId: gid,
+              label: `联系人 ${String.fromCharCode(65 + (gid % 26))}${gid >= 26 ? gid : ''}`,
+              color: GROUP_COLORS[gid % GROUP_COLORS.length],
+              slotIds: [det.id],
+              thumbUrl: det.thumbUrl
+            });
+          }
+        });
+
+        state.groups = groups;
+      }
+
+      // ---------- Canvas Rendering ----------
+      function renderCanvas() {
+        const src = state.sourceCanvas;
+        const dst = state.displayCanvas;
+        if (!src.width || !src.height) return;
+
+        dst.width = src.width;
+        dst.height = src.height;
+        const ctx = dst.getContext('2d');
+
+        // Draw original image
+        ctx.drawImage(src, 0, 0);
+
+        if (!state.isComparingOriginal) {
+          // Draw replacements
+          for (const det of state.detections) {
+            if (!det.replacementImg) continue;
+            const { x, y, w, h, bgRgb } = det;
+
+            // Cover old avatar area with estimated chat background
+            ctx.fillStyle = `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`;
+            ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+
+            ctx.save();
+            ctx.beginPath();
+            if (state.shape === 'circle') {
+              ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+            } else if (state.shape === 'rounded') {
+              const r = Math.min(w, h) * (state.cornerRadiusPct / 100);
+              ctx.roundRect(x, y, w, h, r);
+            } else {
+              ctx.rect(x, y, w, h);
+            }
+            ctx.clip();
+
+            // Draw replacement with cover fit
+            const img = det.replacementImg;
+            const iw = img.naturalWidth || img.width || 160;
+            const ih = img.naturalHeight || img.height || 160;
+            const scale = Math.max(w / iw, h / ih);
+            const dw = iw * scale;
+            const dh = ih * scale;
+            const dx = x + (w - dw) / 2;
+            const dy = y + (h - dh) / 2;
+            ctx.drawImage(img, dx, dy, dw, dh);
+            ctx.restore();
+          }
+        }
+
+        // Draw detection overlays if enabled & not comparing original
+        if (state.showOverlay && !state.isComparingOriginal) {
+          if (state.chatRegion.right > 0 && state.chatRegion.right < dst.width) {
+            ctx.save();
+            ctx.strokeStyle = '#6366f1';
+            ctx.lineWidth = 2;
+            ctx.setLineDash([6, 4]);
+            ctx.beginPath();
+            ctx.moveTo(state.chatRegion.right, 0);
+            ctx.lineTo(state.chatRegion.right, dst.height);
+            ctx.stroke();
+            ctx.restore();
+          }
+          for (const det of state.detections) {
+            const col = state.boxColor || '#4f46e5';
+            const isSelected =
+              (state.selectedTarget.type === 'slot' && state.selectedTarget.id === det.id) ||
+              (state.selectedTarget.type === 'group' && state.selectedTarget.id === det.groupId);
+
+            ctx.save();
+            ctx.strokeStyle = col;
+            ctx.lineWidth = state.boxLineWidth;
+            if (!isSelected) ctx.setLineDash([4, 3]);
+            ctx.strokeRect(det.x, det.y, det.w, det.h);
+
+            // Sleek compact badge
+            ctx.setLineDash([]);
+            ctx.fillStyle = col;
+            const badgeText = `#${det.id}`;
+            ctx.font = 'bold 10px sans-serif';
+            const tw = ctx.measureText(badgeText).width;
+            ctx.beginPath();
+            ctx.roundRect(det.x, Math.max(0, det.y - 16), tw + 8, 15, 3);
+            ctx.fill();
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.fillText(badgeText, det.x + 4, Math.max(11, det.y - 5));
+
+            // Sleek corner resize handles on selected box(es)
+            if (isSelected) {
+              const hs = Math.max(5, Math.min(8, state.boxLineWidth * 3.5));
+              const corners = [
+                [det.x, det.y],
+                [det.x + det.w, det.y],
+                [det.x, det.y + det.h],
+                [det.x + det.w, det.y + det.h]
+              ];
+              ctx.fillStyle = '#ffffff';
+              ctx.strokeStyle = col;
+              ctx.lineWidth = Math.max(1, state.boxLineWidth);
+              corners.forEach(([cx, cy]) => {
+                ctx.fillRect(cx - hs / 2, cy - hs / 2, hs, hs);
+                ctx.strokeRect(cx - hs / 2, cy - hs / 2, hs, hs);
+              });
+            }
+            ctx.restore();
+          }
+        }
+
+        // Draw active manual selection box
+        if (state.drawStart && state.drawCurrent) {
+          const rx = Math.min(state.drawStart.x, state.drawCurrent.x);
+          const ry = Math.min(state.drawStart.y, state.drawCurrent.y);
+          const rw = Math.abs(state.drawCurrent.x - state.drawStart.x);
+          const rh = Math.abs(state.drawCurrent.y - state.drawStart.y);
+          ctx.save();
+          ctx.strokeStyle = '#4f46e5';
+          ctx.lineWidth = 2.5;
+          ctx.fillStyle = 'rgba(79, 70, 229, 0.15)';
+          ctx.fillRect(rx, ry, rw, rh);
+          ctx.strokeRect(rx, ry, rw, rh);
+          ctx.restore();
+        }
+      }
+
+      // ---------- UI List Rendering ----------
+      function renderSidebar() {
+        totalCountBadge.textContent = String(state.detections.length);
+        sideCountLabel.textContent = state.scanSide === 'right' ? '个右侧头像' : '个左侧头像';
+        groupCountText.textContent = `(${state.groups.length} 位联系人)`;
+
+        if (state.selectedTarget.type === 'group') {
+          const g = state.groups.find(gr => gr.groupId === state.selectedTarget.id);
+          selectionLabel.textContent = g ? `已选: ${g.label}` : '';
+          pickerTargetHint.textContent = g
+            ? `点击下方头像，将同时替换「${g.label}」的 ${g.slotIds.length} 个头像`
+            : '请先在左侧选择或添加头像';
+        } else {
+          const d = state.detections.find(det => det.id === state.selectedTarget.id);
+          selectionLabel.textContent = d ? `已选: 头像 #${d.id}` : '';
+          pickerTargetHint.textContent = d
+            ? `点击下方头像，将单独替换「头像 #${d.id}」`
+            : '请先在左侧选择或添加头像';
+        }
+
+        avatarListContainer.innerHTML = '';
+        if (state.detections.length === 0) {
+          avatarListContainer.innerHTML = `
+            <div class="text-center py-6 px-3 text-xs text-slate-500">
+              暂未识别到左侧头像。可尝试展开下方「识别参数微调」或点击「手动框选添加」。
+            </div>`;
+          return;
+        }
+
+        if (state.viewTab === 'group') {
+          state.groups.forEach((grp) => {
+            const isSel = state.selectedTarget.type === 'group' && state.selectedTarget.id === grp.groupId;
+            const slots = state.detections.filter(d => d.groupId === grp.groupId);
+            const repImg = slots.find(s => s.replacementImg)?.replacementImg;
+
+            const card = document.createElement('div');
+            card.className = `p-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+              isSel ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-200' : 'border-slate-200 hover:border-slate-300 bg-white'
+            }`;
+            card.addEventListener('click', () => {
+              state.selectedTarget = { type: 'group', id: grp.groupId };
+              renderAll();
+            });
+
+            const leftDiv = document.createElement('div');
+            leftDiv.className = 'flex items-center gap-2.5 min-w-0';
+            leftDiv.innerHTML = `
+              <div class="flex items-center gap-1.5 shrink-0">
+                <img src="${grp.thumbUrl}" alt="${grp.label}" class="w-10 h-10 rounded-lg object-cover border border-slate-200" />
+                <span class="text-slate-400 text-xs">→</span>
+                ${
+                  repImg
+                    ? `<img src="${repImg.src}" alt="新头像" class="w-10 h-10 rounded-lg object-cover border-2 border-indigo-500" />`
+                    : `<div class="w-10 h-10 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400">原图</div>`
+                }
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2.5 h-2.5 rounded-full shrink-0" style="background:${grp.color}"></span>
+                  <span class="text-xs font-semibold text-slate-800 truncate">${grp.label}</span>
+                </div>
+                <p class="text-[11px] text-slate-500 truncate">包含 ${grp.slotIds.map(id => '#' + id).join(', ')}</p>
+              </div>
+            `;
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1 shrink-0';
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium';
+            upBtn.textContent = '上传';
+            upBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.pendingUploadTarget = { type: 'group', id: grp.groupId };
+              rowUploadInput.click();
+            });
+
+            const clrBtn = document.createElement('button');
+            clrBtn.type = 'button';
+            clrBtn.className = 'px-2 py-1 rounded-md bg-white border border-slate-200 hover:bg-slate-50 text-slate-600 text-[11px]';
+            clrBtn.textContent = '还原';
+            clrBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              slots.forEach(s => { s.replacementImg = null; });
+              renderAll();
+            });
+
+            actions.appendChild(upBtn);
+            if (repImg) actions.appendChild(clrBtn);
+            card.appendChild(leftDiv);
+            card.appendChild(actions);
+            avatarListContainer.appendChild(card);
+          });
+        } else {
+          state.detections.forEach((det) => {
+            const isSel = state.selectedTarget.type === 'slot' && state.selectedTarget.id === det.id;
+            const grp = state.groups.find(g => g.groupId === det.groupId);
+            const card = document.createElement('div');
+            card.className = `p-2.5 rounded-xl border transition cursor-pointer flex items-center justify-between gap-2 ${
+              isSel ? 'border-indigo-500 bg-indigo-50/60 ring-1 ring-indigo-200' : 'border-slate-200 hover:border-slate-300 bg-white'
+            }`;
+            card.addEventListener('click', () => {
+              state.selectedTarget = { type: 'slot', id: det.id };
+              renderAll();
+            });
+
+            const leftDiv = document.createElement('div');
+            leftDiv.className = 'flex items-center gap-2.5 min-w-0';
+            leftDiv.innerHTML = `
+              <div class="flex items-center gap-1.5 shrink-0">
+                <img src="${det.thumbUrl}" alt="#${det.id}" class="w-10 h-10 rounded-lg object-cover border border-slate-200" />
+                <span class="text-slate-400 text-xs">→</span>
+                ${
+                  det.replacementImg
+                    ? `<img src="${det.replacementImg.src}" alt="新头像" class="w-10 h-10 rounded-lg object-cover border-2 border-indigo-500" />`
+                    : `<div class="w-10 h-10 rounded-lg border border-dashed border-slate-300 bg-slate-50 flex items-center justify-center text-[10px] text-slate-400">原图</div>`
+                }
+              </div>
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="text-xs font-semibold text-slate-800">头像 #${det.id}</span>
+                  ${grp ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600">${grp.label}</span>` : ''}
+                </div>
+                <p class="text-[11px] text-slate-500">位置 (${det.x}, ${det.y}) · ${det.w}×${det.h}</p>
+              </div>
+            `;
+
+            const actions = document.createElement('div');
+            actions.className = 'flex items-center gap-1 shrink-0';
+
+            const upBtn = document.createElement('button');
+            upBtn.type = 'button';
+            upBtn.className = 'px-2 py-1 rounded-md bg-slate-100 hover:bg-slate-200 text-slate-700 text-[11px] font-medium';
+            upBtn.textContent = '上传';
+            upBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.pendingUploadTarget = { type: 'slot', id: det.id };
+              rowUploadInput.click();
+            });
+
+            const delBtn = document.createElement('button');
+            delBtn.type = 'button';
+            delBtn.className = 'px-2 py-1 rounded-md bg-rose-50 hover:bg-rose-100 text-rose-600 text-[11px] font-medium';
+            delBtn.textContent = '删除';
+            delBtn.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.detections = state.detections.filter(d => d.id !== det.id);
+              state.detections.forEach((d, i) => { d.id = i + 1; });
+              regroupAvatars();
+              if (state.detections.length > 0) {
+                state.selectedTarget = { type: 'slot', id: state.detections[0].id };
+              }
+              renderAll();
+              showToast('已移除该头像识别框');
+            });
+
+            actions.appendChild(upBtn);
+            actions.appendChild(delBtn);
+            card.appendChild(leftDiv);
+            card.appendChild(actions);
+            avatarListContainer.appendChild(card);
+          });
+        }
+      }
+
+      function syncCurrentToQueue() {
+        if (state.activeIndex >= 0 && state.screenshots[state.activeIndex]) {
+          const doc = state.screenshots[state.activeIndex];
+          doc.detections = state.detections;
+          doc.groups = state.groups;
+          doc.chatRegion = { ...state.chatRegion };
+          doc.selectedTarget = { ...state.selectedTarget };
+        }
+      }
+
+      function renderQueueStrip() {
+        queueCountBadge.textContent = `${state.screenshots.length} / 9 张`;
+        screenshotQueueStrip.innerHTML = '';
+        state.screenshots.forEach((doc, idx) => {
+          const isAct = idx === state.activeIndex;
+          const wrap = document.createElement('div');
+          wrap.className = `relative shrink-0 w-16 h-20 rounded-xl overflow-hidden border-2 cursor-pointer transition ${
+            isAct ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-200 hover:border-slate-400'
+          }`;
+          wrap.addEventListener('click', () => switchScreenshot(idx));
+
+          const thumbSrc = doc.thumbUrl || doc.sourceCanvas.toDataURL('image/png');
+          doc.thumbUrl = thumbSrc;
+
+          wrap.innerHTML = `
+            <img src="${thumbSrc}" alt="${doc.name}" class="w-full h-full object-cover object-top" />
+            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-slate-900/75 text-white text-[10px] font-semibold">${doc.detections.length}个</span>
+            <span class="absolute top-1 left-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center font-bold">${idx + 1}</span>
+          `;
+
+          if (state.screenshots.length > 1) {
+            const rm = document.createElement('button');
+            rm.type = 'button';
+            rm.title = '移除';
+            rm.className = 'absolute top-1 right-1 w-4 h-4 rounded-full bg-rose-600 text-white text-[10px] flex items-center justify-center hover:bg-rose-700';
+            rm.textContent = '×';
+            rm.addEventListener('click', (e) => {
+              e.stopPropagation();
+              state.screenshots.splice(idx, 1);
+              if (state.activeIndex >= state.screenshots.length) {
+                state.activeIndex = state.screenshots.length - 1;
+              }
+              loadActiveFromQueue();
+              showToast('已移除该截图');
+            });
+            wrap.appendChild(rm);
+          }
+          screenshotQueueStrip.appendChild(wrap);
+        });
+      }
+
+      function getActiveFineTuneSlot() {
+        if (state.detections.length === 0) return null;
+        if (state.selectedTarget.type === 'slot') {
+          return state.detections.find(d => d.id === state.selectedTarget.id) || state.detections[0];
+        }
+        return state.detections.find(d => d.groupId === state.selectedTarget.id) || state.detections[0];
+      }
+
+      function renderFineTuneBar() {
+        const det = getActiveFineTuneSlot();
+        if (!det) {
+          fineTuneTargetName.textContent = '未选中';
+          boxXInput.value = '';
+          boxYInput.value = '';
+          boxSizeInput.value = '';
+          return;
+        }
+        fineTuneTargetName.textContent = state.batchMoveBoxes
+          ? `全部 ${state.detections.length} 个方框`
+          : `仅头像 #${det.id}`;
+        boxXInput.value = det.x;
+        boxYInput.value = det.y;
+        boxSizeInput.value = det.w;
+      }
+
+      function renderAll() {
+        syncCurrentToQueue();
+        renderCanvas();
+        renderSidebar();
+        renderFineTuneBar();
+        renderQueueStrip();
+      }
+
+      // ---------- Replacement Helpers ----------
+      function applyReplacementToTarget(img, targetOverride = null) {
+        if (state.detections.length === 0) {
+          showToast('当前没有可替换的头像');
+          return;
+        }
+        if (!targetOverride && state.applyAll) {
+          state.detections.forEach(d => { d.replacementImg = img; });
+          if (state.syncQueue && state.screenshots.length > 1) {
+            state.screenshots.forEach(doc => {
+              doc.detections.forEach(d => { d.replacementImg = img; });
+            });
+          }
+          renderAll();
+          return;
+        }
+        const target = targetOverride || state.selectedTarget;
+        if (target.type === 'group') {
+          const matches = state.detections.filter(d => d.groupId === target.id);
+          if (matches.length === 0 && state.detections.length > 0) {
+            state.detections[0].replacementImg = img;
+          } else {
+            matches.forEach(d => { d.replacementImg = img; });
+          }
+        } else {
+          const det = state.detections.find(d => d.id === target.id);
+          if (det) det.replacementImg = img;
+        }
+        renderAll();
+      }
+
+      function loadImageFile(file, onLoad) {
+        if (!file || !file.type.startsWith('image/')) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          const img = new Image();
+          img.onload = () => onLoad(img, file.name);
+          img.src = ev.target.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function loadActiveFromQueue() {
+        const doc = state.screenshots[state.activeIndex];
+        if (!doc) return;
+        state.sourceCanvas.width = doc.sourceCanvas.width;
+        state.sourceCanvas.height = doc.sourceCanvas.height;
+        state.sourceCanvas.getContext('2d').drawImage(doc.sourceCanvas, 0, 0);
+        state.detections = doc.detections;
+        state.groups = doc.groups;
+        state.chatRegion = { ...doc.chatRegion };
+        state.selectedTarget = { ...doc.selectedTarget };
+        imageMetaText.textContent = `当前图片 [${state.activeIndex + 1}/${state.screenshots.length}]: ${doc.name} (${doc.sourceCanvas.width} × ${doc.sourceCanvas.height})`;
+        renderAll();
+      }
+
+      function switchScreenshot(idx) {
+        if (idx < 0 || idx >= state.screenshots.length) return;
+        syncCurrentToQueue();
+        state.activeIndex = idx;
+        loadActiveFromQueue();
+      }
+
+      function handleBatchScreenshotFiles(fileList, replaceExisting = true) {
+        const imageFiles = Array.from(fileList || []).filter(f => f.type.startsWith('image/'));
+        if (imageFiles.length === 0) return;
+
+        let baseList = replaceExisting ? [] : [...state.screenshots];
+        const remainingSlots = 9 - baseList.length;
+        if (remainingSlots <= 0) {
+          showToast('队列已达上限 9 张，请先移除部分截图');
+          return;
+        }
+
+        let toProcess = imageFiles;
+        let truncated = false;
+        if (imageFiles.length > remainingSlots) {
+          toProcess = imageFiles.slice(0, remainingSlots);
+          truncated = true;
+        }
+
+        let doneCount = 0;
+        const newDocs = new Array(toProcess.length);
+
+        toProcess.forEach((file, i) => {
+          loadImageFile(file, (img, name) => {
+            const c = document.createElement('canvas');
+            c.width = img.naturalWidth;
+            c.height = img.naturalHeight;
+            c.getContext('2d').drawImage(img, 0, 0);
+
+            // Run detection on this canvas temporarily
+            state.sourceCanvas.width = c.width;
+            state.sourceCanvas.height = c.height;
+            state.sourceCanvas.getContext('2d').drawImage(c, 0, 0);
+            runAutoDetection();
+
+            newDocs[i] = {
+              id: Date.now() + i,
+              name: name || `截图${i + 1}`,
+              sourceCanvas: c,
+              detections: state.detections,
+              groups: state.groups,
+              chatRegion: { ...state.chatRegion },
+              selectedTarget: { ...state.selectedTarget },
+              thumbUrl: c.toDataURL('image/png')
+            };
+            doneCount++;
+
+            if (doneCount === toProcess.length) {
+              state.screenshots = [...baseList, ...newDocs];
+              state.activeIndex = replaceExisting ? 0 : baseList.length;
+              loadActiveFromQueue();
+              if (truncated) {
+                showToast(`已导入前 ${toProcess.length} 张（上限 9 张）`);
+              } else {
+                showToast(`已载入 ${toProcess.length} 张截图，当前共 ${state.screenshots.length} 张`);
+              }
+            }
+          });
+        });
+      }
+
+      // ---------- Event Listeners ----------
+      fileInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleBatchScreenshotFiles(e.target.files, true);
+        e.target.value = '';
+      });
+
+      addMoreInput.addEventListener('change', (e) => {
+        if (e.target.files.length > 0) handleBatchScreenshotFiles(e.target.files, false);
+        e.target.value = '';
+      });
+
+      rowUploadInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file && state.pendingUploadTarget) {
+          const tgt = state.pendingUploadTarget;
+          loadImageFile(file, (img) => openCropModal(img, tgt));
+        }
+        e.target.value = '';
+      });
+
+      customAvatarInput.addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (file) {
+          loadImageFile(file, (img) => openCropModal(img, null));
+        }
+        e.target.value = '';
+      });
+
+      // Drag & drop + Clipboard paste
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.remove('hidden');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropOverlay.classList.add('hidden');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropOverlay.classList.add('hidden');
+        if (e.dataTransfer.files.length > 0) handleBatchScreenshotFiles(e.dataTransfer.files, false);
+      });
+
+      window.addEventListener('paste', (e) => {
+        const items = e.clipboardData?.items;
+        if (!items) return;
+        for (const item of items) {
+          if (item.type.startsWith('image/')) {
+            const file = item.getAsFile();
+            if (file) handleBatchScreenshotFiles([file], false);
+            break;
+          }
+        }
+      });
+
+      // Demo menu
+      demoBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        demoMenu.classList.toggle('hidden');
+      });
+      document.addEventListener('click', () => demoMenu.classList.add('hidden'));
+      demoMenu.querySelectorAll('button[data-demo]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          loadDemoScreenshot(btn.dataset.demo);
+          demoMenu.classList.add('hidden');
+        });
+      });
+
+      // Hold to compare original
+      const startCompare = () => { state.isComparingOriginal = true; renderCanvas(); };
+      const endCompare = () => { state.isComparingOriginal = false; renderCanvas(); };
+      compareBtn.addEventListener('mousedown', startCompare);
+      compareBtn.addEventListener('touchstart', startCompare, { passive: true });
+      window.addEventListener('mouseup', endCompare);
+      window.addEventListener('touchend', endCompare);
+
+      let currentExportDataUrl = '';
+      let currentExportFilename = 'chat_avatars_replaced.png';
+
+      function triggerSafeDownload(href, filename) {
+        const link = document.createElement('a');
+        link.download = filename;
+        link.href = href;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        setTimeout(() => {
+          if (link.parentNode) link.parentNode.removeChild(link);
+        }, 500);
+      }
+
+      function openExportPreviewModal(dataUrl, filename) {
+        currentExportDataUrl = dataUrl;
+        currentExportFilename = filename;
+        exportPreviewImg.src = dataUrl;
+        exportModal.classList.remove('hidden');
+      }
+
+      closeExportModalBtn.addEventListener('click', () => exportModal.classList.add('hidden'));
+      closeExportFooterBtn.addEventListener('click', () => exportModal.classList.add('hidden'));
+
+      exportRetryDownloadBtn.addEventListener('click', () => {
+        if (!currentExportDataUrl) return;
+        triggerSafeDownload(currentExportDataUrl, currentExportFilename);
+        showToast('已触发下载，若无反应请长按上方图片保存');
+      });
+
+      exportShareBtn.addEventListener('click', async () => {
+        if (!currentExportDataUrl) return;
+        try {
+          const res = await fetch(currentExportDataUrl);
+          const blob = await res.blob();
+          const file = new File([blob], currentExportFilename, { type: 'image/png' });
+          if (navigator.canShare && navigator.canShare({ files: [file] })) {
+            await navigator.share({ files: [file], title: '聊天头像替换成品' });
+            return;
+          }
+        } catch (err) {
+          // Fallback below
+        }
+        showToast('当前环境不支持系统分享，请直接长按上方图片保存到相册');
+      });
+
+      // Export clean PNG (without overlays)
+      exportBtn.addEventListener('click', () => {
+        const prevOverlay = state.showOverlay;
+        const prevCompare = state.isComparingOriginal;
+        state.showOverlay = false;
+        state.isComparingOriginal = false;
+        renderCanvas();
+
+        const dataUrl = state.displayCanvas.toDataURL('image/png');
+        const fname = `chat_avatars_replaced_${Date.now()}.png`;
+        triggerSafeDownload(dataUrl, fname);
+        openExportPreviewModal(dataUrl, fname);
+
+        state.showOverlay = prevOverlay;
+        state.isComparingOriginal = prevCompare;
+        renderCanvas();
+      });
+
+      // Interaction mode: select vs manual draw
+      modeSelectBtn.addEventListener('click', () => {
+        state.interactionMode = 'select';
+        modeSelectBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition';
+        modeDrawBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+        state.displayCanvas.style.cursor = 'pointer';
+        modeHintText.textContent = '提示：点击左侧头像框即可单独选中并替换';
+      });
+
+      modeDrawBtn.addEventListener('click', () => {
+        state.interactionMode = 'draw';
+        modeDrawBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-indigo-600 text-white transition';
+        modeSelectBtn.className = 'px-2.5 py-1.5 rounded-lg text-xs font-medium bg-white border border-slate-200 text-slate-700 hover:bg-slate-100 transition';
+        state.displayCanvas.style.cursor = 'crosshair';
+        modeHintText.textContent = '提示：在左侧头像位置按住拖拽即可手动添加识别框';
+      });
+
+      showOverlayToggle.addEventListener('change', (e) => {
+        state.showOverlay = e.target.checked;
+        renderCanvas();
+      });
+
+      // Canvas mouse/touch interactions
+      function getCanvasCoords(e) {
+        const rect = state.displayCanvas.getBoundingClientRect();
+        const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+        const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+        const scaleX = state.displayCanvas.width / rect.width;
+        const scaleY = state.displayCanvas.height / rect.height;
+        return {
+          x: (clientX - rect.left) * scaleX,
+          y: (clientY - rect.top) * scaleY
+        };
+      }
+
+      function refreshDetectionThumbnail(det) {
+        const tc = document.createElement('canvas');
+        tc.width = 96;
+        tc.height = 96;
+        tc.getContext('2d').drawImage(state.sourceCanvas, det.x, det.y, det.w, det.h, 0, 0, 96, 96);
+        det.thumbUrl = tc.toDataURL('image/png');
+      }
+
+      function hitCornerHandle(pt, det) {
+        const r = Math.max(10, state.displayCanvas.width * 0.018);
+        const corners = [
+          { name: 'tl', x: det.x, y: det.y },
+          { name: 'tr', x: det.x + det.w, y: det.y },
+          { name: 'bl', x: det.x, y: det.y + det.h },
+          { name: 'br', x: det.x + det.w, y: det.y + det.h }
+        ];
+        return corners.find(c => Math.abs(pt.x - c.x) <= r && Math.abs(pt.y - c.y) <= r)?.name || null;
+      }
+
+      function handleCanvasStart(e) {
+        const pt = getCanvasCoords(e);
+        if (state.interactionMode === 'draw') {
+          if (e.cancelable) e.preventDefault();
+          state.drawStart = pt;
+          state.drawCurrent = pt;
+          return;
+        }
+
+        // Check corner resize handle on active/selected boxes first
+        for (const det of state.detections) {
+          const isSel =
+            (state.selectedTarget.type === 'slot' && state.selectedTarget.id === det.id) ||
+            (state.selectedTarget.type === 'group' && state.selectedTarget.id === det.groupId);
+          if (!isSel) continue;
+          const corner = hitCornerHandle(pt, det);
+          if (corner) {
+            if (e.cancelable) e.preventDefault();
+            state.selectedTarget = { type: 'slot', id: det.id };
+            const origMap = new Map(state.detections.map(d => [d.id, { x: d.x, y: d.y, w: d.w, h: d.h }]));
+            state.dragAction = { type: 'resize', det, corner, startPt: pt, orig: { x: det.x, y: det.y, w: det.w, h: det.h }, origMap };
+            return;
+          }
+        }
+
+        // Otherwise check box body to select & drag-move freely
+        const hit = state.detections.find(d => pt.x >= d.x && pt.x <= d.x + d.w && pt.y >= d.y && pt.y <= d.y + d.h);
+        if (hit) {
+          if (e.cancelable) e.preventDefault();
+          state.selectedTarget = state.viewTab === 'group'
+            ? { type: 'group', id: hit.groupId }
+            : { type: 'slot', id: hit.id };
+          const origMap = new Map(state.detections.map(d => [d.id, { x: d.x, y: d.y, w: d.w, h: d.h }]));
+          state.dragAction = { type: 'move', det: hit, startPt: pt, orig: { x: hit.x, y: hit.y, w: hit.w, h: hit.h }, origMap };
+          renderAll();
+        }
+      }
+
+      function handleCanvasMove(e) {
+        if (state.interactionMode === 'draw' && state.drawStart) {
+          if (e.cancelable) e.preventDefault();
+          state.drawCurrent = getCanvasCoords(e);
+          renderCanvas();
+          return;
+        }
+        if (state.dragAction) {
+          if (e.cancelable) e.preventDefault();
+          const pt = getCanvasCoords(e);
+          const dx = Math.round(pt.x - state.dragAction.startPt.x);
+          const dy = Math.round(pt.y - state.dragAction.startPt.y);
+          const { det, orig, type, corner, origMap } = state.dragAction;
+          const maxW = state.sourceCanvas.width;
+          const maxH = state.sourceCanvas.height;
+          const targets = state.batchMoveBoxes ? state.detections : [det];
+
+          if (type === 'move') {
+            targets.forEach(t => {
+              const o = origMap.get(t.id);
+              t.x = Math.max(0, Math.min(maxW - t.w, o.x + dx));
+              t.y = Math.max(0, Math.min(maxH - t.h, o.y + dy));
+            });
+          } else if (type === 'resize') {
+            const minSz = 16;
+            targets.forEach(t => {
+              const o = origMap.get(t.id);
+              if (corner === 'br') {
+                t.w = Math.max(minSz, Math.min(maxW - o.x, o.w + dx));
+                t.h = Math.max(minSz, Math.min(maxH - o.y, o.h + dy));
+              } else if (corner === 'tr') {
+                const newH = Math.max(minSz, o.h - dy);
+                t.y = Math.max(0, o.y + (o.h - newH));
+                t.h = newH;
+                t.w = Math.max(minSz, Math.min(maxW - o.x, o.w + dx));
+              } else if (corner === 'bl') {
+                const newW = Math.max(minSz, o.w - dx);
+                t.x = Math.max(0, o.x + (o.w - newW));
+                t.w = newW;
+                t.h = Math.max(minSz, Math.min(maxH - o.y, o.h + dy));
+              } else if (corner === 'tl') {
+                const newW = Math.max(minSz, o.w - dx);
+                const newH = Math.max(minSz, o.h - dy);
+                t.x = Math.max(0, o.x + (o.w - newW));
+                t.y = Math.max(0, o.y + (o.h - newH));
+                t.w = newW;
+                t.h = newH;
+              }
+            });
+          }
+          renderCanvas();
+          renderFineTuneBar();
+        }
+      }
+
+      function handleCanvasEnd() {
+        if (state.dragAction) {
+          const targets = state.batchMoveBoxes ? state.detections : [state.dragAction.det];
+          targets.forEach(t => refreshDetectionThumbnail(t));
+          state.dragAction = null;
+          renderAll();
+          return;
+        }
+        if (state.interactionMode === 'draw' && state.drawStart && state.drawCurrent) {
+          let rx = Math.round(Math.min(state.drawStart.x, state.drawCurrent.x));
+          let ry = Math.round(Math.min(state.drawStart.y, state.drawCurrent.y));
+          let rw = Math.round(Math.abs(state.drawCurrent.x - state.drawStart.x));
+          let rh = Math.round(Math.abs(state.drawCurrent.y - state.drawStart.y));
+
+          // Quick-tap fallback: if user clicked without dragging, place a standard avatar box centered at tap
+          if (rw < 12 && rh < 12) {
+            const chatW = (state.chatRegion.right || state.sourceCanvas.width) - state.chatRegion.left;
+            const defaultSize = state.detections[0]?.w || Math.max(32, Math.round(chatW * 0.095));
+            rw = defaultSize;
+            rh = defaultSize;
+            rx = Math.max(0, Math.round(state.drawStart.x - rw / 2));
+            ry = Math.max(0, Math.round(state.drawStart.y - rh / 2));
+          }
+
+          state.drawStart = null;
+          state.drawCurrent = null;
+
+          if (rw >= 14 && rh >= 14) {
+            const newId = state.detections.length + 1;
+            const bgRgb = state.detections[0]?.bgRgb || [237, 237, 237];
+            const item = createDetectionItem(newId, rx, ry, rw, rh, bgRgb);
+            state.detections.push(item);
+            regroupAvatars();
+            state.selectedTarget = state.viewTab === 'group'
+              ? { type: 'group', id: item.groupId }
+              : { type: 'slot', id: item.id };
+            showToast(`已手动添加头像 #${newId}`);
+          }
+          renderAll();
+        }
+      }
+
+      state.displayCanvas.addEventListener('mousedown', handleCanvasStart);
+      state.displayCanvas.addEventListener('touchstart', handleCanvasStart, { passive: false });
+      window.addEventListener('mousemove', handleCanvasMove);
+      window.addEventListener('touchmove', handleCanvasMove, { passive: false });
+      window.addEventListener('mouseup', handleCanvasEnd);
+      window.addEventListener('touchend', handleCanvasEnd);
+
+      layoutModeSelect.addEventListener('change', (e) => {
+        state.layoutMode = e.target.value;
+        runAutoDetection();
+        showToast(`已切换布局模式，识别到 ${state.detections.length} 个头像`);
+      });
+
+      clearBoxesBtn.addEventListener('click', () => {
+        state.detections = [];
+        state.groups = [];
+        renderAll();
+        showToast('已清空识别框，可切换「手动框选/点选」自行标记');
+      });
+
+      // Tuning panel
+      tuningToggleBtn.addEventListener('click', () => {
+        tuningPanel.classList.toggle('hidden');
+        tuningChevron.classList.toggle('rotate-180');
+      });
+
+      scanWidthSlider.addEventListener('input', (e) => {
+        state.scanWidthPct = Number(e.target.value);
+        scanWidthVal.textContent = `${state.scanWidthPct}%`;
+      });
+      colorTolSlider.addEventListener('input', (e) => {
+        state.colorTol = Number(e.target.value);
+        colorTolVal.textContent = String(state.colorTol);
+      });
+      groupThreshSlider.addEventListener('input', (e) => {
+        state.groupSimilarityPct = Number(e.target.value);
+        groupThreshVal.textContent = `${state.groupSimilarityPct}%`;
+      });
+      redetectBtn.addEventListener('click', () => {
+        runAutoDetection();
+        showToast(`重新识别完成：共 ${state.detections.length} 个左侧头像`);
+      });
+
+      // Batch actions
+      randomAllBtn.addEventListener('click', () => {
+        if (state.detections.length === 0) return;
+        const shuffled = [...state.presetAvatars].sort(() => Math.random() - 0.5);
+        state.groups.forEach((grp, idx) => {
+          const preset = shuffled[idx % shuffled.length];
+          state.detections.filter(d => d.groupId === grp.groupId).forEach(d => {
+            d.replacementImg = preset.img;
+          });
+        });
+        renderAll();
+        showToast('已为所有联系人随机替换新头像');
+      });
+
+      resetAllBtn.addEventListener('click', () => {
+        state.detections.forEach(d => { d.replacementImg = null; });
+        renderAll();
+        showToast('已还原全部原始头像');
+      });
+
+      // Shape & Radius
+      document.querySelectorAll('.shape-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.shape = btn.dataset.shape;
+          document.querySelectorAll('.shape-btn').forEach(b => {
+            b.className = b === btn
+              ? 'shape-btn px-2.5 py-1 rounded-md text-xs font-medium bg-indigo-600 text-white'
+              : 'shape-btn px-2.5 py-1 rounded-md text-xs font-medium bg-slate-100 text-slate-700 hover:bg-slate-200';
+          });
+          radiusControlWrap.classList.toggle('hidden', state.shape !== 'rounded');
+          renderCanvas();
+        });
+      });
+
+      radiusSlider.addEventListener('input', (e) => {
+        state.cornerRadiusPct = Number(e.target.value);
+        renderCanvas();
+      });
+
+      // Tabs
+      tabGroupBtn.addEventListener('click', () => {
+        state.viewTab = 'group';
+        tabGroupBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        tabSlotBtn.className = 'px-3 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        if (state.groups.length > 0) {
+          state.selectedTarget = { type: 'group', id: state.groups[0].groupId };
+        }
+        renderAll();
+      });
+
+      tabSlotBtn.addEventListener('click', () => {
+        state.viewTab = 'slot';
+        tabSlotBtn.className = 'px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition';
+        tabGroupBtn.className = 'px-3 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        if (state.detections.length > 0) {
+          state.selectedTarget = { type: 'slot', id: state.detections[0].id };
+        }
+        renderAll();
+      });
+
+      // ---------- Side Toggle & Apply All ----------
+      function setScanSide(side) {
+        state.scanSide = side;
+        if (side === 'right') {
+          sideRightBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-sm transition';
+          sideLeftBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        } else {
+          sideLeftBtn.className = 'px-2.5 py-1 rounded-md text-xs font-semibold bg-white text-indigo-700 shadow-sm transition';
+          sideRightBtn.className = 'px-2.5 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition';
+        }
+        runAutoDetection();
+        showToast(`已切换为识别${side === 'right' ? '右侧' : '左侧'}：共 ${state.detections.length} 个头像`);
+      }
+
+      sideRightBtn.addEventListener('click', () => setScanSide('right'));
+      sideLeftBtn.addEventListener('click', () => setScanSide('left'));
+
+      applyAllToggle.addEventListener('change', (e) => {
+        state.applyAll = e.target.checked;
+      });
+
+      // ---------- Batch Production & Pure-JS ZIP ----------
+      function getAllBatchPool() {
+        const presets = state.presetAvatars.map(p => ({ key: `preset_${p.id}`, label: p.label, src: p.src, img: p.img }));
+        const customs = state.customBatchAvatars.map((c, i) => ({ key: `custom_${i}`, label: c.label, src: c.src, img: c.img }));
+        return [...customs, ...presets];
+      }
+
+      function renderBatchPool() {
+        const pool = getAllBatchPool();
+        batchAvatarPool.innerHTML = '';
+        pool.forEach(item => {
+          const isSel = state.batchSelectedKeys.has(item.key);
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.title = item.label;
+          btn.className = `relative aspect-square rounded-xl overflow-hidden border-2 transition ${
+            isSel ? 'border-indigo-600 ring-2 ring-indigo-200' : 'border-slate-200 hover:border-slate-300'
+          }`;
+          btn.innerHTML = `
+            <img src="${item.src}" alt="${item.label}" class="w-full h-full object-cover" />
+            ${isSel ? '<span class="absolute top-1 right-1 w-4 h-4 rounded-full bg-indigo-600 text-white text-[10px] flex items-center justify-center font-bold">✓</span>' : ''}
+          `;
+          btn.addEventListener('click', () => {
+            if (state.batchSelectedKeys.has(item.key)) {
+              state.batchSelectedKeys.delete(item.key);
+            } else {
+              state.batchSelectedKeys.add(item.key);
+            }
+            renderBatchPool();
+          });
+          batchAvatarPool.appendChild(btn);
+        });
+        batchSelCountText.textContent = `已选择 ${state.batchSelectedKeys.size} 个头像`;
+      }
+
+      openBatchModalBtn.addEventListener('click', () => {
+        if (state.detections.length === 0) {
+          showToast('请先识别或手动添加至少 1 个头像');
+          return;
+        }
+        batchCountInfo.textContent = String(state.detections.length);
+        if (state.batchSelectedKeys.size === 0) {
+          // Pre-select first 4 presets for convenience
+          state.presetAvatars.slice(0, 4).forEach(p => state.batchSelectedKeys.add(`preset_${p.id}`));
+        }
+        batchResultSection.classList.add('hidden');
+        batchDownloadZipBtn.classList.add('hidden');
+        renderBatchPool();
+        batchModal.classList.remove('hidden');
+      });
+
+      closeBatchModalBtn.addEventListener('click', () => {
+        batchModal.classList.add('hidden');
+      });
+
+      batchSelectAllBtn.addEventListener('click', () => {
+        getAllBatchPool().forEach(item => state.batchSelectedKeys.add(item.key));
+        renderBatchPool();
+      });
+
+      batchClearSelBtn.addEventListener('click', () => {
+        state.batchSelectedKeys.clear();
+        renderBatchPool();
+      });
+
+      batchUploadInput.addEventListener('change', (e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.length === 0) return;
+        let loaded = 0;
+        files.forEach(file => {
+          loadImageFile(file, (img, name) => {
+            const idx = state.customBatchAvatars.length;
+            state.customBatchAvatars.push({ label: name || `自定义${idx + 1}`, src: img.src, img });
+            state.batchSelectedKeys.add(`custom_${idx}`);
+            loaded++;
+            if (loaded === files.length) {
+              renderBatchPool();
+              showToast(`已加入 ${files.length} 张本地头像`);
+            }
+          });
+        });
+        e.target.value = '';
+      });
+
+      function renderVariantToDataUrl(avatarImg) {
+        const c = document.createElement('canvas');
+        c.width = state.sourceCanvas.width;
+        c.height = state.sourceCanvas.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(state.sourceCanvas, 0, 0);
+
+        for (const det of state.detections) {
+          const { x, y, w, h, bgRgb } = det;
+          ctx.fillStyle = `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`;
+          ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+
+          ctx.save();
+          ctx.beginPath();
+          if (state.shape === 'circle') {
+            ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+          } else if (state.shape === 'rounded') {
+            const r = Math.min(w, h) * (state.cornerRadiusPct / 100);
+            ctx.roundRect(x, y, w, h, r);
+          } else {
+            ctx.rect(x, y, w, h);
+          }
+          ctx.clip();
+
+          const iw = avatarImg.naturalWidth || avatarImg.width || 160;
+          const ih = avatarImg.naturalHeight || avatarImg.height || 160;
+          const scale = Math.max(w / iw, h / ih);
+          const dw = iw * scale;
+          const dh = ih * scale;
+          ctx.drawImage(avatarImg, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+          ctx.restore();
+        }
+        return c.toDataURL('image/png');
+      }
+
+      batchGenerateBtn.addEventListener('click', () => {
+        const pool = getAllBatchPool();
+        const selected = pool.filter(item => state.batchSelectedKeys.has(item.key));
+        if (selected.length === 0) {
+          showToast('请至少选择 1 个头像');
+          return;
+        }
+
+        state.batchGeneratedFiles = selected.map((item, idx) => ({
+          filename: `chat_${String(idx + 1).padStart(2, '0')}_${item.label.replace(/[^\w一-龥-]/g, '_')}.png`,
+          label: item.label,
+          dataUrl: renderVariantToDataUrl(item.img)
+        }));
+
+        batchPreviewGrid.innerHTML = '';
+        state.batchGeneratedFiles.forEach((f) => {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'group block w-full text-left rounded-xl overflow-hidden border border-slate-200 hover:border-indigo-500 bg-slate-50 transition';
+          card.innerHTML = `
+            <img src="${f.dataUrl}" alt="${f.label}" class="w-full h-28 object-cover object-top" />
+            <div class="px-2 py-1 bg-white text-[11px] font-medium text-slate-700 truncate flex items-center justify-between">
+              <span class="truncate">${f.label}</span>
+              <span class="text-indigo-600 shrink-0">保存</span>
+            </div>
+          `;
+          card.addEventListener('click', () => {
+            triggerSafeDownload(f.dataUrl, f.filename);
+            openExportPreviewModal(f.dataUrl, f.filename);
+          });
+          batchPreviewGrid.appendChild(card);
+        });
+
+        batchGeneratedCount.textContent = `已生成 ${state.batchGeneratedFiles.length} 张成品图`;
+        batchResultSection.classList.remove('hidden');
+        batchShareAllBtn.classList.remove('hidden');
+        batchSeqDownloadBtn.classList.remove('hidden');
+        batchDownloadZipBtn.classList.remove('hidden');
+        showToast(`批量生成完成，共 ${state.batchGeneratedFiles.length} 张`);
+      });
+
+      // Pure-JS uncompressed ZIP builder (CRC32 + Store)
+      function crc32Bytes(buf) {
+        let crc = 0xffffffff;
+        for (let i = 0; i < buf.length; i++) {
+          crc ^= buf[i];
+          for (let j = 0; j < 8; j++) {
+            crc = (crc >>> 1) ^ (crc & 1 ? 0xedb88320 : 0);
+          }
+        }
+        return (crc ^ 0xffffffff) >>> 0;
+      }
+
+      function buildZipBlob(files) {
+        const encoder = new TextEncoder();
+        const localParts = [];
+        const centralParts = [];
+        let offset = 0;
+
+        files.forEach(file => {
+          const b64 = file.dataUrl.split(',')[1];
+          const binStr = atob(b64);
+          const data = new Uint8Array(binStr.length);
+          for (let i = 0; i < binStr.length; i++) data[i] = binStr.charCodeAt(i);
+
+          const nameBytes = encoder.encode(file.filename);
+          const crc = crc32Bytes(data);
+
+          const localHeader = new Uint8Array(30 + nameBytes.length);
+          const lv = new DataView(localHeader.buffer);
+          lv.setUint32(0, 0x04034b50, true);
+          lv.setUint16(4, 20, true);
+          lv.setUint16(6, 0x0800, true); // UTF-8 flag
+          lv.setUint16(8, 0, true);      // Store
+          lv.setUint16(10, 0, true);
+          lv.setUint16(12, 0, true);
+          lv.setUint32(14, crc, true);
+          lv.setUint32(18, data.length, true);
+          lv.setUint32(22, data.length, true);
+          lv.setUint16(26, nameBytes.length, true);
+          lv.setUint16(28, 0, true);
+          localHeader.set(nameBytes, 30);
+
+          const centralHeader = new Uint8Array(46 + nameBytes.length);
+          const cv = new DataView(centralHeader.buffer);
+          cv.setUint32(0, 0x02014b50, true);
+          cv.setUint16(4, 20, true);
+          cv.setUint16(6, 20, true);
+          cv.setUint16(8, 0x0800, true);
+          cv.setUint16(10, 0, true);
+          cv.setUint16(12, 0, true);
+          cv.setUint16(14, 0, true);
+          cv.setUint32(16, crc, true);
+          cv.setUint32(20, data.length, true);
+          cv.setUint32(24, data.length, true);
+          cv.setUint16(28, nameBytes.length, true);
+          cv.setUint16(30, 0, true);
+          cv.setUint16(32, 0, true);
+          cv.setUint16(34, 0, true);
+          cv.setUint16(36, 0, true);
+          cv.setUint32(38, 0, true);
+          cv.setUint32(42, offset, true);
+          centralHeader.set(nameBytes, 46);
+
+          localParts.push(localHeader, data);
+          centralParts.push(centralHeader);
+          offset += localHeader.length + data.length;
+        });
+
+        let centralSize = 0;
+        centralParts.forEach(p => { centralSize += p.length; });
+        const endRecord = new Uint8Array(22);
+        const ev = new DataView(endRecord.buffer);
+        ev.setUint32(0, 0x06054b50, true);
+        ev.setUint16(4, 0, true);
+        ev.setUint16(6, 0, true);
+        ev.setUint16(8, files.length, true);
+        ev.setUint16(10, files.length, true);
+        ev.setUint32(12, centralSize, true);
+        ev.setUint32(16, offset, true);
+        ev.setUint16(20, 0, true);
+
+        return new Blob([...localParts, ...centralParts, endRecord], { type: 'application/zip' });
+      }
+
+      async function shareMultiplePngFiles(fileItems) {
+        if (!fileItems || fileItems.length === 0) return;
+        try {
+          const files = await Promise.all(fileItems.map(async (item) => {
+            const res = await fetch(item.dataUrl);
+            const blob = await res.blob();
+            return new File([blob], item.filename, { type: 'image/png' });
+          }));
+          if (navigator.canShare && navigator.canShare({ files })) {
+            await navigator.share({ files, title: `批量头像成品 (${files.length}张)` });
+            return true;
+          }
+        } catch (err) {
+          // Fallback
+        }
+        showToast('当前环境不支持批量系统分享，请点击「逐张下载」或长按单张图片保存');
+        return false;
+      }
+
+      function downloadSequentialPngs(fileItems) {
+        if (!fileItems || fileItems.length === 0) return;
+        fileItems.forEach((item, idx) => {
+          setTimeout(() => {
+            triggerSafeDownload(item.dataUrl, item.filename);
+          }, idx * 350);
+        });
+        showToast(`正在逐张触发下载（共 ${fileItems.length} 张），若手机拦截请长按图片保存`);
+      }
+
+      async function downloadOrShareZip(fileItems, zipName) {
+        if (!fileItems || fileItems.length === 0) return;
+        const zipBlob = buildZipBlob(fileItems);
+        const url = URL.createObjectURL(zipBlob);
+        triggerSafeDownload(url, zipName);
+        setTimeout(() => URL.revokeObjectURL(url), 3000);
+
+        // Also offer Web Share for ZIP if supported on mobile
+        try {
+          const zipFile = new File([zipBlob], zipName, { type: 'application/zip' });
+          if (navigator.canShare && navigator.canShare({ files: [zipFile] })) {
+            showToast('已尝试下载 ZIP，若无反应可使用「系统分享全部」');
+            return;
+          }
+        } catch (e) {}
+        showToast(`已生成 ${fileItems.length} 张图片的 ZIP 包，若手机未弹出下载请点「逐张下载」或长按图片`);
+      }
+
+      batchShareAllBtn.addEventListener('click', () => shareMultiplePngFiles(state.batchGeneratedFiles));
+      batchSeqDownloadBtn.addEventListener('click', () => downloadSequentialPngs(state.batchGeneratedFiles));
+      batchDownloadZipBtn.addEventListener('click', () => {
+        downloadOrShareZip(state.batchGeneratedFiles, `chat_avatars_batch_${Date.now()}.zip`);
+      });
+
+      syncQueueToggle.addEventListener('change', (e) => {
+        state.syncQueue = e.target.checked;
+      });
+
+      batchMoveToggle.addEventListener('change', (e) => {
+        state.batchMoveBoxes = e.target.checked;
+        renderFineTuneBar();
+      });
+
+      function nudgeActiveBox(dx, dy) {
+        const det = getActiveFineTuneSlot();
+        if (!det) return;
+        const targets = state.batchMoveBoxes ? state.detections : [det];
+        targets.forEach(t => {
+          t.x = Math.max(0, Math.min(state.sourceCanvas.width - t.w, t.x + dx));
+          t.y = Math.max(0, Math.min(state.sourceCanvas.height - t.h, t.y + dy));
+          refreshDetectionThumbnail(t);
+        });
+        renderAll();
+      }
+
+      function resizeActiveBox(delta) {
+        const det = getActiveFineTuneSlot();
+        if (!det) return;
+        const targets = state.batchMoveBoxes ? state.detections : [det];
+        targets.forEach(t => {
+          t.w = Math.max(16, Math.min(state.sourceCanvas.width - t.x, t.w + delta));
+          t.h = Math.max(16, Math.min(state.sourceCanvas.height - t.y, t.h + delta));
+          refreshDetectionThumbnail(t);
+        });
+        renderAll();
+      }
+
+      document.querySelectorAll('.nudge-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const [dx, dy] = btn.dataset.nudge.split(',').map(Number);
+          nudgeActiveBox(dx, dy);
+        });
+      });
+
+      document.querySelectorAll('.resize-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          resizeActiveBox(Number(btn.dataset.resize));
+        });
+      });
+
+      boxXInput.addEventListener('change', () => {
+        const det = getActiveFineTuneSlot();
+        if (!det) return;
+        const newX = Math.max(0, Math.min(state.sourceCanvas.width - det.w, Number(boxXInput.value) || 0));
+        const dx = newX - det.x;
+        nudgeActiveBox(dx, 0);
+      });
+
+      boxYInput.addEventListener('change', () => {
+        const det = getActiveFineTuneSlot();
+        if (!det) return;
+        const newY = Math.max(0, Math.min(state.sourceCanvas.height - det.h, Number(boxYInput.value) || 0));
+        const dy = newY - det.y;
+        nudgeActiveBox(0, dy);
+      });
+
+      boxSizeInput.addEventListener('change', () => {
+        const det = getActiveFineTuneSlot();
+        if (!det) return;
+        const sz = Math.max(14, Math.min(state.sourceCanvas.width - det.x, Number(boxSizeInput.value) || det.w));
+        const targets = state.batchMoveBoxes ? state.detections : [det];
+        targets.forEach(t => {
+          t.w = Math.min(sz, state.sourceCanvas.width - t.x);
+          t.h = Math.min(sz, state.sourceCanvas.height - t.y);
+          refreshDetectionThumbnail(t);
+        });
+        renderAll();
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (document.activeElement && ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;
+        const step = e.shiftKey ? 5 : 1;
+        if (e.key === 'ArrowUp') { e.preventDefault(); nudgeActiveBox(0, -step); }
+        else if (e.key === 'ArrowDown') { e.preventDefault(); nudgeActiveBox(0, step); }
+        else if (e.key === 'ArrowLeft') { e.preventDefault(); nudgeActiveBox(-step, 0); }
+        else if (e.key === 'ArrowRight') { e.preventDefault(); nudgeActiveBox(step, 0); }
+      });
+
+      function renderDocToDataUrl(doc) {
+        const c = document.createElement('canvas');
+        c.width = doc.sourceCanvas.width;
+        c.height = doc.sourceCanvas.height;
+        const ctx = c.getContext('2d');
+        ctx.drawImage(doc.sourceCanvas, 0, 0);
+
+        for (const det of doc.detections) {
+          if (!det.replacementImg) continue;
+          const { x, y, w, h, bgRgb } = det;
+          ctx.fillStyle = `rgb(${bgRgb[0]}, ${bgRgb[1]}, ${bgRgb[2]})`;
+          ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+          ctx.save();
+          ctx.beginPath();
+          if (state.shape === 'circle') {
+            ctx.arc(x + w / 2, y + h / 2, Math.min(w, h) / 2, 0, Math.PI * 2);
+          } else if (state.shape === 'rounded') {
+            const r = Math.min(w, h) * (state.cornerRadiusPct / 100);
+            ctx.roundRect(x, y, w, h, r);
+          } else {
+            ctx.rect(x, y, w, h);
+          }
+          ctx.clip();
+          const img = det.replacementImg;
+          const iw = img.naturalWidth || img.width || 160;
+          const ih = img.naturalHeight || img.height || 160;
+          const scale = Math.max(w / iw, h / ih);
+          const dw = iw * scale;
+          const dh = ih * scale;
+          ctx.drawImage(img, x + (w - dw) / 2, y + (h - dh) / 2, dw, dh);
+          ctx.restore();
+        }
+        return c.toDataURL('image/png');
+      }
+
+      let currentQueueExportFiles = [];
+
+      closeBatchExportModalBtn.addEventListener('click', () => batchExportModal.classList.add('hidden'));
+      queueShareAllBtn.addEventListener('click', () => shareMultiplePngFiles(currentQueueExportFiles));
+      queueSeqDownloadBtn.addEventListener('click', () => downloadSequentialPngs(currentQueueExportFiles));
+      queueZipDownloadBtn.addEventListener('click', () => {
+        downloadOrShareZip(currentQueueExportFiles, `chat_screenshots_batch_${Date.now()}.zip`);
+      });
+
+      exportAllQueueBtn.addEventListener('click', () => {
+        syncCurrentToQueue();
+        if (state.screenshots.length === 0) return;
+        currentQueueExportFiles = state.screenshots.map((doc, idx) => ({
+          filename: `${String(idx + 1).padStart(2, '0')}_${doc.name.replace(/\.[^.]+$/, '').replace(/[^\w一-龥-]/g, '_')}.png`,
+          label: `第 ${idx + 1} 张 (${doc.name})`,
+          dataUrl: renderDocToDataUrl(doc)
+        }));
+
+        batchExportCountLabel.textContent = `共 ${currentQueueExportFiles.length} 张成品图`;
+        batchExportGallery.innerHTML = '';
+        currentQueueExportFiles.forEach((f, idx) => {
+          const item = document.createElement('div');
+          item.className = 'rounded-xl overflow-hidden border border-slate-200 bg-white shadow-sm flex flex-col';
+          item.innerHTML = `
+            <img src="${f.dataUrl}" alt="${f.label}" class="w-full h-44 object-cover object-top select-auto cursor-pointer" />
+            <div class="px-2.5 py-1.5 flex items-center justify-between gap-1 border-t border-slate-100 text-[11px]">
+              <span class="font-medium text-slate-700 truncate">#${idx + 1} 长按保存</span>
+              <button type="button" class="text-indigo-600 font-semibold shrink-0">大图</button>
+            </div>
+          `;
+          item.querySelector('button').addEventListener('click', () => openExportPreviewModal(f.dataUrl, f.filename));
+          batchExportGallery.appendChild(item);
+        });
+
+        batchExportModal.classList.remove('hidden');
+      });
+
+      // ---------- Box Stroke Width & Color ----------
+      boxLineWidthSlider.addEventListener('input', (e) => {
+        state.boxLineWidth = Number(e.target.value);
+        boxLineWidthVal.textContent = `${state.boxLineWidth}px`;
+        renderCanvas();
+      });
+
+      boxColorPicker.addEventListener('input', (e) => {
+        state.boxColor = e.target.value;
+        renderCanvas();
+      });
+
+      // ---------- Avatar Crop & Fine-Tune Modal ----------
+      function renderCropCanvas() {
+        const cs = state.cropState;
+        if (!cs.img) return;
+        const size = cropCanvas.width;
+        const ctx = cropCanvas.getContext('2d');
+        ctx.clearRect(0, 0, size, size);
+
+        const iw = cs.img.naturalWidth || cs.img.width;
+        const ih = cs.img.naturalHeight || cs.img.height;
+        const baseScale = Math.max(size / iw, size / ih);
+        const scale = baseScale * cs.zoom;
+        const dw = iw * scale;
+        const dh = ih * scale;
+
+        // Clamp offsets so image always covers the crop square
+        const maxOffX = Math.max(0, (dw - size) / 2);
+        const maxOffY = Math.max(0, (dh - size) / 2);
+        cs.offsetX = Math.max(-maxOffX, Math.min(maxOffX, cs.offsetX));
+        cs.offsetY = Math.max(-maxOffY, Math.min(maxOffY, cs.offsetY));
+
+        const dx = (size - dw) / 2 + cs.offsetX;
+        const dy = (size - dh) / 2 + cs.offsetY;
+        ctx.drawImage(cs.img, dx, dy, dw, dh);
+
+        // Draw subtle shape mask guide outside the active avatar shape
+        ctx.save();
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+        ctx.beginPath();
+        ctx.rect(0, 0, size, size);
+        if (state.shape === 'circle') {
+          ctx.arc(size / 2, size / 2, size / 2 - 4, 0, Math.PI * 2, true);
+        } else if (state.shape === 'rounded') {
+          const r = size * (state.cornerRadiusPct / 100);
+          ctx.roundRect(4, 4, size - 8, size - 8, r);
+          // Reverse winding via clip/even-odd
+          ctx.restore();
+          ctx.save();
+          ctx.strokeStyle = 'rgba(255,255,255,0.85)';
+          ctx.lineWidth = 1.5;
+          ctx.setLineDash([4, 3]);
+          ctx.beginPath();
+          ctx.roundRect(4, 4, size - 8, size - 8, r);
+          ctx.stroke();
+          ctx.restore();
+          return;
+        } else {
+          ctx.restore();
+          return;
+        }
+        ctx.fill('evenodd');
+        ctx.restore();
+      }
+
+      function openCropModal(img, targetOverride = null) {
+        state.cropState = {
+          img,
+          zoom: 1,
+          offsetX: 0,
+          offsetY: 0,
+          dragging: false,
+          lastPt: null,
+          targetOverride
+        };
+        cropZoomSlider.value = '1';
+        cropZoomVal.textContent = '1.00×';
+        cropModal.classList.remove('hidden');
+        renderCropCanvas();
+      }
+
+      function closeCropModal() {
+        cropModal.classList.add('hidden');
+        state.cropState.dragging = false;
+      }
+
+      closeCropModalBtn.addEventListener('click', closeCropModal);
+      cancelCropBtn.addEventListener('click', closeCropModal);
+
+      cropZoomSlider.addEventListener('input', (e) => {
+        state.cropState.zoom = Number(e.target.value);
+        cropZoomVal.textContent = `${state.cropState.zoom.toFixed(2)}×`;
+        renderCropCanvas();
+      });
+
+      cropResetBtn.addEventListener('click', () => {
+        state.cropState.zoom = 1;
+        state.cropState.offsetX = 0;
+        state.cropState.offsetY = 0;
+        cropZoomSlider.value = '1';
+        cropZoomVal.textContent = '1.00×';
+        renderCropCanvas();
+      });
+
+      function getCropPt(e) {
+        const rect = cropCanvas.getBoundingClientRect();
+        const cx = e.touches ? e.touches[0].clientX : e.clientX;
+        const cy = e.touches ? e.touches[0].clientY : e.clientY;
+        return { x: cx - rect.left, y: cy - rect.top };
+      }
+
+      function onCropStart(e) {
+        if (e.cancelable) e.preventDefault();
+        state.cropState.dragging = true;
+        state.cropState.lastPt = getCropPt(e);
+      }
+
+      function onCropMove(e) {
+        if (!state.cropState.dragging) return;
+        if (e.cancelable) e.preventDefault();
+        const pt = getCropPt(e);
+        state.cropState.offsetX += pt.x - state.cropState.lastPt.x;
+        state.cropState.offsetY += pt.y - state.cropState.lastPt.y;
+        state.cropState.lastPt = pt;
+        renderCropCanvas();
+      }
+
+      function onCropEnd() {
+        state.cropState.dragging = false;
+      }
+
+      cropCanvas.addEventListener('mousedown', onCropStart);
+      cropCanvas.addEventListener('touchstart', onCropStart, { passive: false });
+      window.addEventListener('mousemove', onCropMove);
+      window.addEventListener('touchmove', onCropMove, { passive: false });
+      window.addEventListener('mouseup', onCropEnd);
+      window.addEventListener('touchend', onCropEnd);
+
+      confirmCropBtn.addEventListener('click', () => {
+        const cs = state.cropState;
+        if (!cs.img) return;
+        const outSize = 256;
+        const outCanvas = document.createElement('canvas');
+        outCanvas.width = outSize;
+        outCanvas.height = outSize;
+        const octx = outCanvas.getContext('2d');
+
+        const iw = cs.img.naturalWidth || cs.img.width;
+        const ih = cs.img.naturalHeight || cs.img.height;
+        const previewSize = cropCanvas.width;
+        const baseScale = Math.max(previewSize / iw, previewSize / ih);
+        const ratio = outSize / previewSize;
+        const scale = baseScale * cs.zoom * ratio;
+        const dw = iw * scale;
+        const dh = ih * scale;
+        const dx = (outSize - dw) / 2 + cs.offsetX * ratio;
+        const dy = (outSize - dh) / 2 + cs.offsetY * ratio;
+        octx.drawImage(cs.img, dx, dy, dw, dh);
+
+        const croppedImg = new Image();
+        croppedImg.onload = () => {
+          applyReplacementToTarget(croppedImg, cs.targetOverride);
+          closeCropModal();
+          showToast('已应用裁剪后的新头像');
+        };
+        croppedImg.src = outCanvas.toDataURL('image/png');
+      });
+
+      // ---------- Init ----------
+      buildPresetAvatars();
+      loadDemoScreenshot('group');
+    })();
+  </script>
+  <script>
+    if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+  </script>
+</body>
+</html>
