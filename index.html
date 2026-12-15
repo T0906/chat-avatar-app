@@ -179,6 +179,10 @@
               <input id="batchMoveToggle" type="checkbox" checked class="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500" />
               <span>批量联动全部方框</span>
             </label>
+            <label class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white border border-emerald-200 text-emerald-800 cursor-pointer select-none font-medium">
+              <input id="syncFineTuneQueueToggle" type="checkbox" checked class="rounded border-slate-300 text-emerald-600 focus:ring-emerald-500" />
+              <span>同步所有截图</span>
+            </label>
           </div>
           <div class="flex flex-wrap items-center gap-1.5">
             <button type="button" data-nudge="0,-2" title="上移" class="nudge-btn w-7 h-7 rounded-md bg-white border border-slate-200 hover:bg-slate-100 font-bold text-slate-700">↑</button>
@@ -307,13 +311,22 @@
         </div>
 
         <!-- Live Clean Preview Image (No bounding boxes, easy to spot unreplaced avatars) -->
-        <div id="livePreviewSection" class="px-3 pt-3 pb-2 bg-slate-50/80 border-b border-slate-100 flex flex-col items-center gap-1.5">
-          <div class="w-full flex items-center justify-between text-[11px]">
-            <span class="font-semibold text-slate-700">实时P图效果预览（点击放大检查）</span>
+        <div id="livePreviewSection" class="px-3 pt-3 pb-2.5 bg-slate-50/80 border-b border-slate-100 flex flex-col items-center gap-2">
+          <div class="w-full flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
+            <span class="font-semibold text-slate-700">实时P图效果预览（点击放大）</span>
             <span id="replacedStatusBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold">0/0 已替换</span>
           </div>
           <div class="w-full flex justify-center canvas-checker rounded-xl border border-slate-200 p-1.5 overflow-hidden">
             <img id="livePreviewImg" src="" alt="实时P图效果预览" class="max-h-52 w-auto rounded-lg shadow-sm cursor-pointer object-contain" />
+          </div>
+          <div class="w-full flex items-center justify-between gap-2">
+            <button id="livePrevBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition shadow-sm">
+              ◀ 上一张
+            </button>
+            <span id="liveIndexLabel" class="text-xs font-semibold text-indigo-700">第 1 / 1 张</span>
+            <button id="liveNextBtn" type="button" class="px-3 py-1.5 rounded-lg bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition shadow-sm">
+              下一张 ▶
+            </button>
           </div>
         </div>
 
@@ -481,9 +494,13 @@
       </div>
 
       <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex flex-wrap items-center justify-between gap-2">
-        <button id="exportShareBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
-          分享 / 存相册
-        </button>
+        <div class="flex items-center gap-1.5">
+          <button id="modalPrevBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">◀</button>
+          <button id="modalNextBtn" type="button" class="px-2.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition">▶</button>
+          <button id="exportShareBtn" type="button" class="px-3.5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-semibold shadow-sm transition">
+            分享 / 存相册
+          </button>
+        </div>
         <div class="flex items-center gap-2">
           <button id="exportRetryDownloadBtn" type="button" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-100 text-slate-700 text-xs sm:text-sm font-medium transition">
             直接下载
@@ -565,6 +582,7 @@
         activeIndex: -1,
         syncQueue: true,
         batchMoveBoxes: true,
+        syncFineTuneQueue: true,
         boxLineWidth: 1,
         boxColor: '#4f46e5',
         dragAction: null,
@@ -596,6 +614,12 @@
       const exportAllQueueBtn = document.getElementById('exportAllQueueBtn');
       const fineTuneTargetName = document.getElementById('fineTuneTargetName');
       const batchMoveToggle = document.getElementById('batchMoveToggle');
+      const syncFineTuneQueueToggle = document.getElementById('syncFineTuneQueueToggle');
+      const livePrevBtn = document.getElementById('livePrevBtn');
+      const liveNextBtn = document.getElementById('liveNextBtn');
+      const liveIndexLabel = document.getElementById('liveIndexLabel');
+      const modalPrevBtn = document.getElementById('modalPrevBtn');
+      const modalNextBtn = document.getElementById('modalNextBtn');
       const boxXInput = document.getElementById('boxXInput');
       const boxYInput = document.getElementById('boxYInput');
       const boxSizeInput = document.getElementById('boxSizeInput');
@@ -1863,6 +1887,7 @@
           replacedStatusBadge.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold';
         }
 
+        liveIndexLabel.textContent = `第 ${state.activeIndex + 1} / ${Math.max(1, state.screenshots.length)} 张`;
         if (!livePreviewSection.classList.contains('hidden') && state.screenshots[state.activeIndex]) {
           livePreviewImg.src = renderDocToDataUrl(state.screenshots[state.activeIndex]);
         }
@@ -2289,8 +2314,32 @@
 
       function handleCanvasEnd() {
         if (state.dragAction) {
-          const targets = state.batchMoveBoxes ? state.detections : [state.dragAction.det];
+          const { det, orig, type } = state.dragAction;
+          const dx = det.x - orig.x;
+          const dy = det.y - orig.y;
+          const dw = det.w - orig.w;
+          const dh = det.h - orig.h;
+          const targets = state.batchMoveBoxes ? state.detections : [det];
           targets.forEach(t => refreshDetectionThumbnail(t));
+
+          if (state.syncFineTuneQueue && state.screenshots.length > 1) {
+            state.screenshots.forEach((doc, idx) => {
+              if (idx === state.activeIndex) return;
+              const maxW = doc.sourceCanvas.width;
+              const maxH = doc.sourceCanvas.height;
+              doc.detections.forEach(t => {
+                if (type === 'move') {
+                  t.x = Math.max(0, Math.min(maxW - t.w, t.x + dx));
+                  t.y = Math.max(0, Math.min(maxH - t.h, t.y + dy));
+                } else if (type === 'resize') {
+                  t.x = Math.max(0, Math.min(maxW - 16, t.x + dx));
+                  t.y = Math.max(0, Math.min(maxH - 16, t.y + dy));
+                  t.w = Math.max(16, Math.min(maxW - t.x, t.w + dw));
+                  t.h = Math.max(16, Math.min(maxH - t.y, t.h + dh));
+                }
+              });
+            });
+          }
           state.dragAction = null;
           renderAll();
           return;
@@ -2759,6 +2808,10 @@
         renderFineTuneBar();
       });
 
+      syncFineTuneQueueToggle.addEventListener('change', (e) => {
+        state.syncFineTuneQueue = e.target.checked;
+      });
+
       function nudgeActiveBox(dx, dy) {
         const det = getActiveFineTuneSlot();
         if (!det) return;
@@ -2768,6 +2821,17 @@
           t.y = Math.max(0, Math.min(state.sourceCanvas.height - t.h, t.y + dy));
           refreshDetectionThumbnail(t);
         });
+        if (state.syncFineTuneQueue && state.screenshots.length > 1) {
+          state.screenshots.forEach((doc, idx) => {
+            if (idx === state.activeIndex) return;
+            const maxW = doc.sourceCanvas.width;
+            const maxH = doc.sourceCanvas.height;
+            doc.detections.forEach(t => {
+              t.x = Math.max(0, Math.min(maxW - t.w, t.x + dx));
+              t.y = Math.max(0, Math.min(maxH - t.h, t.y + dy));
+            });
+          });
+        }
         renderAll();
       }
 
@@ -2780,6 +2844,17 @@
           t.h = Math.max(16, Math.min(state.sourceCanvas.height - t.y, t.h + delta));
           refreshDetectionThumbnail(t);
         });
+        if (state.syncFineTuneQueue && state.screenshots.length > 1) {
+          state.screenshots.forEach((doc, idx) => {
+            if (idx === state.activeIndex) return;
+            const maxW = doc.sourceCanvas.width;
+            const maxH = doc.sourceCanvas.height;
+            doc.detections.forEach(t => {
+              t.w = Math.max(16, Math.min(maxW - t.x, t.w + delta));
+              t.h = Math.max(16, Math.min(maxH - t.y, t.h + delta));
+            });
+          });
+        }
         renderAll();
       }
 
@@ -2822,6 +2897,15 @@
           t.h = Math.min(sz, state.sourceCanvas.height - t.y);
           refreshDetectionThumbnail(t);
         });
+        if (state.syncFineTuneQueue && state.screenshots.length > 1) {
+          state.screenshots.forEach((doc, idx) => {
+            if (idx === state.activeIndex) return;
+            doc.detections.forEach(t => {
+              t.w = Math.min(sz, doc.sourceCanvas.width - t.x);
+              t.h = Math.min(sz, doc.sourceCanvas.height - t.y);
+            });
+          });
+        }
         renderAll();
       });
 
@@ -3087,6 +3171,24 @@
         const fname = `${doc ? doc.name.replace(/\.[^.]+$/, '') : 'preview'}_replaced.png`;
         openExportPreviewModal(livePreviewImg.src, fname);
       });
+
+      function stepScreenshotLoop(delta, alsoUpdateModal = false) {
+        if (state.screenshots.length === 0) return;
+        const len = state.screenshots.length;
+        const nextIdx = (state.activeIndex + delta + len) % len;
+        switchScreenshot(nextIdx);
+        if (alsoUpdateModal && !exportModal.classList.contains('hidden')) {
+          const doc = state.screenshots[nextIdx];
+          const url = renderDocToDataUrl(doc);
+          const fname = `${doc.name.replace(/\.[^.]+$/, '')}_replaced.png`;
+          openExportPreviewModal(url, fname);
+        }
+      }
+
+      livePrevBtn.addEventListener('click', () => stepScreenshotLoop(-1, false));
+      liveNextBtn.addEventListener('click', () => stepScreenshotLoop(1, false));
+      modalPrevBtn.addEventListener('click', () => stepScreenshotLoop(-1, true));
+      modalNextBtn.addEventListener('click', () => stepScreenshotLoop(1, true));
 
       // ---------- Init ----------
       buildPresetAvatars();
