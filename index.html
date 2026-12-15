@@ -291,14 +291,30 @@
         </div>
       </div>
 
-      <!-- Avatar Slots / Groups List -->
+      <!-- Avatar Slots / Groups List + Live Clean Preview -->
       <div class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
-        <div class="px-4 pt-3 pb-2 border-b border-slate-100 flex items-center justify-between gap-2">
+        <div class="px-4 pt-3 pb-2 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-1 bg-slate-100 p-1 rounded-lg">
             <button id="tabGroupBtn" type="button" class="px-3 py-1 rounded-md text-xs font-semibold bg-white text-slate-900 shadow-sm transition">按人物分组</button>
             <button id="tabSlotBtn" type="button" class="px-3 py-1 rounded-md text-xs font-medium text-slate-600 hover:text-slate-900 transition">逐个头像</button>
           </div>
-          <span id="selectionLabel" class="text-xs text-indigo-600 font-medium truncate"></span>
+          <div class="flex items-center gap-2">
+            <button id="toggleLivePreviewBtn" type="button" class="px-2.5 py-1 rounded-lg bg-indigo-50 hover:bg-indigo-100 text-indigo-700 text-[11px] font-semibold transition">
+              收起预览图
+            </button>
+            <span id="selectionLabel" class="text-xs text-indigo-600 font-medium truncate"></span>
+          </div>
+        </div>
+
+        <!-- Live Clean Preview Image (No bounding boxes, easy to spot unreplaced avatars) -->
+        <div id="livePreviewSection" class="px-3 pt-3 pb-2 bg-slate-50/80 border-b border-slate-100 flex flex-col items-center gap-1.5">
+          <div class="w-full flex items-center justify-between text-[11px]">
+            <span class="font-semibold text-slate-700">实时P图效果预览（点击放大检查）</span>
+            <span id="replacedStatusBadge" class="px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold">0/0 已替换</span>
+          </div>
+          <div class="w-full flex justify-center canvas-checker rounded-xl border border-slate-200 p-1.5 overflow-hidden">
+            <img id="livePreviewImg" src="" alt="实时P图效果预览" class="max-h-52 w-auto rounded-lg shadow-sm cursor-pointer object-contain" />
+          </div>
         </div>
 
         <div id="avatarListContainer" class="p-3 space-y-2.5 max-h-[300px] overflow-y-auto scrollbar-thin">
@@ -649,6 +665,10 @@
       const tabGroupBtn = document.getElementById('tabGroupBtn');
       const tabSlotBtn = document.getElementById('tabSlotBtn');
       const selectionLabel = document.getElementById('selectionLabel');
+      const toggleLivePreviewBtn = document.getElementById('toggleLivePreviewBtn');
+      const livePreviewSection = document.getElementById('livePreviewSection');
+      const livePreviewImg = document.getElementById('livePreviewImg');
+      const replacedStatusBadge = document.getElementById('replacedStatusBadge');
       const avatarListContainer = document.getElementById('avatarListContainer');
       const pickerTargetHint = document.getElementById('pickerTargetHint');
       const presetGrid = document.getElementById('presetGrid');
@@ -1829,10 +1849,30 @@
         boxSizeInput.value = det.w;
       }
 
+      function renderLivePreview() {
+        const total = state.detections.length;
+        const done = state.detections.filter(d => Boolean(d.replacementImg)).length;
+        if (total === 0) {
+          replacedStatusBadge.textContent = '未识别到头像';
+          replacedStatusBadge.className = 'px-2 py-0.5 rounded-full bg-slate-200 text-slate-600 font-semibold';
+        } else if (done === total) {
+          replacedStatusBadge.textContent = `全部 ${done}/${total} 已替换 ✓`;
+          replacedStatusBadge.className = 'px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700 font-semibold';
+        } else {
+          replacedStatusBadge.textContent = `${done}/${total} 已替换 (还有 ${total - done} 个未换)`;
+          replacedStatusBadge.className = 'px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 font-semibold';
+        }
+
+        if (!livePreviewSection.classList.contains('hidden') && state.screenshots[state.activeIndex]) {
+          livePreviewImg.src = renderDocToDataUrl(state.screenshots[state.activeIndex]);
+        }
+      }
+
       function renderAll() {
         syncCurrentToQueue();
         renderCanvas();
         renderSidebar();
+        renderLivePreview();
         renderFineTuneBar();
         renderQueueStrip();
       }
@@ -3033,6 +3073,19 @@
           showToast('已应用裁剪后的新头像');
         };
         croppedImg.src = outCanvas.toDataURL('image/png');
+      });
+
+      toggleLivePreviewBtn.addEventListener('click', () => {
+        const isHidden = livePreviewSection.classList.toggle('hidden');
+        toggleLivePreviewBtn.textContent = isHidden ? '展开预览图' : '收起预览图';
+        if (!isHidden) renderLivePreview();
+      });
+
+      livePreviewImg.addEventListener('click', () => {
+        if (!livePreviewImg.src) return;
+        const doc = state.screenshots[state.activeIndex];
+        const fname = `${doc ? doc.name.replace(/\.[^.]+$/, '') : 'preview'}_replaced.png`;
+        openExportPreviewModal(livePreviewImg.src, fname);
       });
 
       // ---------- Init ----------
