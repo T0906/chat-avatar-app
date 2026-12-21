@@ -2005,5 +2005,17 @@
       if (e.key === "ArrowRight") openLightbox(currentLbIdx + 1);
     });
   </script>
+
+<script>
+(function(){
+  var hash = location.hash;
+  if (hash === '#custom') {
+    var el = document.getElementById('panelCustom');
+    if (el) { el.scrollIntoView({behavior:'instant'}); }
+    var tab = document.getElementById('tabCustomBtn');
+    if (tab) { tab.click(); }
+  }
+})();
+</script>
 </body>
 </html>
